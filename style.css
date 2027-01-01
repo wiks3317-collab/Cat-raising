@@ -237,3 +237,20 @@ body{font-variant-numeric:tabular-nums}
 
 /* v7 卡片陰影對齊 */
 .res,.stage-bar,.needs>div,.fac,.task,.col-item,.buy-mode,.rpg-head>div{box-shadow:var(--shadow)}
+
+/* v8：設施貨架不重疊、移除點擊灰框、資源列凍結 */
+*{-webkit-tap-highlight-color:transparent}
+button,.cat,.stream-heart,.scene-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button:focus{outline:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+:root{--topbar-h:calc(65px + env(safe-area-inset-top))}
+.resources{position:sticky;top:var(--topbar-h);z-index:49;background:var(--bg);padding:8px 0;margin-top:-8px}
+.scene{height:min(44dvh,360px);min-height:330px}
+.cat{bottom:104px;z-index:4}
+#catImg{max-height:196px}
+.bubble{bottom:308px}
+#sceneItems{position:absolute;left:8px;right:8px;bottom:40px;height:58px;display:flex;justify-content:space-evenly;align-items:flex-end;gap:2px;z-index:6}
+.scene-item{position:relative;transform:none;flex:0 1 44px;min-width:0;display:grid;justify-items:center;gap:1px;padding:3px 0 4px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:var(--radius-input);filter:none}
+.scene-icon{font-size:25px;line-height:1.15}
+.scene-item .lvl{position:static;background:var(--primary);color:var(--primary-text);font-size:10px;font-weight:700;line-height:1.3;border-radius:var(--radius-chip);padding:0 5px;white-space:nowrap}
+@media(min-width:700px){.scene{height:380px}.cat{bottom:108px}#catImg{max-height:220px}.bubble{bottom:336px}}

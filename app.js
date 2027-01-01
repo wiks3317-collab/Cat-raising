@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=7";
+import * as G from "./game-core.js?v=8";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -8,7 +8,6 @@ s.stats = Object.assign(G.newState().stats, s.stats);
 G.ensureRpg(s, Date.now());
 const MEOWS = ["喵～", "喵嗚！", "呼嚕呼嚕…", "罐罐呢？", "摸我摸我", "今天也要加油喵", "秘書模式啟動", "想曬太陽", "喵喵喵！", "愛你喔"];
 const STYLES = [["cute", "可愛"], ["tech", "科技"], ["literary", "文青"], ["industrial", "工業"], ["minimal", "極簡"], ["retro", "復古"]];
-const SCENE_POS = { box: [12, 6, 54], bowl: [30, 2, 44], wand: [72, 8, 48], scratcher: [88, 4, 52], tower: [10, 26, 76], feeder: [86, 24, 56], stream: [70, 40, 60], desk: [24, 42, 64] };
 let lastStage = G.stageOf(s), eventTimer = null;
 let buyMode = ["1", "10", "100", "max"].includes(localStorage.getItem("cat-raising-buy-mode")) ? localStorage.getItem("cat-raising-buy-mode") : "1";
 // 依目前模式算這張卡要升幾級與總成本；MAX 買不起時顯示 1 級成本並反灰
@@ -50,7 +49,7 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=7";
+  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=8";
   if (!catImg.src.endsWith(src)) catImg.src = src;
   catImg.style.height = [148, 160, 178, 186, 196, 196, 192, 192, 186, 190, 198, 202][st] + "px";
   const acc = $("catAccessory");
@@ -79,10 +78,9 @@ function render() {
     wb.innerHTML = s.wish.icon + " " + s.wish.label + "<small>獎勵 🥫" + G.fmt(s.wish.reward) + "・剩 " + Math.max(0, Math.ceil((s.wish.expiresAt - nowMs) / 1000)) + " 秒</small>";
   } else wb.hidden = true;
   // scene items
-  $("sceneItems").innerHTML = G.FACILITIES.filter(f => (s.facilities[f.id] || 0) > 0).map(f => {
-    const [x, y, size] = SCENE_POS[f.id];
-    return `<div class="scene-item" style="left:${x}%;bottom:${y}%;font-size:${size}px" title="${f.name}">${f.icon}<span class="lvl">Lv${s.facilities[f.id]}</span></div>`;
-  }).join("");
+  $("sceneItems").innerHTML = G.FACILITIES.filter(f => (s.facilities[f.id] || 0) > 0).map(f =>
+    `<div class="scene-item" title="${f.name}"><span class="scene-icon">${f.icon}</span><span class="lvl">Lv${s.facilities[f.id]}</span></div>`
+  ).join("");
   renderFacilities(st); renderTasks(st); renderCollection(); if (!$("tab-rpg").hidden) renderRpg();
   const now = Date.now();
   $("feedBtn").disabled = now - (s.cooldowns.feed || 0) < 20000;
@@ -143,7 +141,7 @@ function renderCollection() {
   $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・每項永久產量 +1%（目前 +${s.collection.length}%）・通關：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=7" alt="">` : (got ? c.icon : "❓");
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=8" alt="">` : (got ? c.icon : "❓");
     return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
 }
@@ -511,7 +509,7 @@ function battleHtml() {
   const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100));
   return `<div class="battle">
     <div class="fighter" id="fighterCat">
-      <img src="stage-${stage.img}.png?v=7" alt="邱子廷">
+      <img src="stage-${stage.img}.png?v=8" alt="邱子廷">
       <div class="fname">邱子廷（${stage.name}）</div>
       <div class="hp-bar"><div style="width:${pct(b.cat.hp, b.cat.maxHp)}%"></div></div>
       <small>❤️ ${b.cat.hp}/${b.cat.maxHp}</small>
