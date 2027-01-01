@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="邱子廷養成記">
+  <rect width="512" height="512" rx="112" fill="#fff0f4"/>
+  <circle cx="256" cy="256" r="215" fill="#ffd9e4"/>
+  <!-- ears -->
+  <polygon points="148,214 130,104 236,146" fill="#f7a94e" stroke="#f7a94e" stroke-width="30" stroke-linejoin="round"/>
+  <polygon points="364,214 382,104 276,146" fill="#f7a94e" stroke="#f7a94e" stroke-width="30" stroke-linejoin="round"/>
+  <polygon points="162,192 152,130 214,154" fill="#ffb3c6" stroke="#ffb3c6" stroke-width="16" stroke-linejoin="round"/>
+  <polygon points="350,192 360,130 298,154" fill="#ffb3c6" stroke="#ffb3c6" stroke-width="16" stroke-linejoin="round"/>
+  <!-- face -->
+  <ellipse cx="256" cy="282" rx="152" ry="134" fill="#f7a94e"/>
+  <!-- forehead stripes -->
+  <g stroke="#dd7f2c" stroke-width="15" stroke-linecap="round">
+    <line x1="212" y1="176" x2="212" y2="206"/>
+    <line x1="256" y1="166" x2="256" y2="204"/>
+    <line x1="300" y1="176" x2="300" y2="206"/>
+  </g>
+  <!-- muzzle -->
+  <ellipse cx="256" cy="342" rx="90" ry="62" fill="#fff3e2"/>
+  <!-- blush -->
+  <ellipse cx="156" cy="334" rx="27" ry="15" fill="#ffb3c6"/>
+  <ellipse cx="356" cy="334" rx="27" ry="15" fill="#ffb3c6"/>
+  <!-- eyes -->
+  <ellipse cx="196" cy="284" rx="16" ry="23" fill="#4a2e2b"/>
+  <ellipse cx="316" cy="284" rx="16" ry="23" fill="#4a2e2b"/>
+  <ellipse cx="191" cy="275" rx="5.5" ry="7" fill="#ffffff"/>
+  <ellipse cx="311" cy="275" rx="5.5" ry="7" fill="#ffffff"/>
+  <!-- nose & mouth -->
+  <polygon points="237,318 275,318 256,340" fill="#ef7d9b" stroke="#ef7d9b" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M224 346 a16 16 0 0 0 32 0" fill="none" stroke="#8a5a44" stroke-width="7" stroke-linecap="round"/>
+  <path d="M256 346 a16 16 0 0 0 32 0" fill="none" stroke="#8a5a44" stroke-width="7" stroke-linecap="round"/>
+  <!-- whiskers -->
+  <g stroke="#c9a18f" stroke-width="7" stroke-linecap="round">
+    <line x1="152" y1="320" x2="86" y2="306"/>
+    <line x1="150" y1="343" x2="82" y2="346"/>
+    <line x1="156" y1="364" x2="96" y2="384"/>
+    <line x1="360" y1="320" x2="426" y2="306"/>
+    <line x1="362" y1="343" x2="430" y2="346"/>
+    <line x1="356" y1="364" x2="416" y2="384"/>
+  </g>
+</svg>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-style="cute" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>邱子廷養成記</title>
+<meta name="description" content="養一隻聰明秘書貓邱子廷：從幼貓到貓咪大亨，沒有轉生、不用爆肝的養成遊戲。">
+<meta name="theme-color" content="#fff5f7">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3)" href="splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3)" href="splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3)" href="splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3)" href="splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3)" href="splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2)" href="splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2)" href="splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width:768px) and (device-height:1024px) and (-webkit-device-pixel-ratio:2)" href="splash-1536x2048.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="splash" aria-hidden="true"><div class="splash-ring"></div><div class="splash-cat">🐱</div><div class="splash-name">邱子廷養成記</div></div>
+<header class="topbar">
+  <div class="title">🐱 邱子廷養成記</div>
+  <div class="top-actions">
+    <button id="styleBtn" class="icon-btn" aria-label="風格">🎨</button>
+    <button id="settingsBtn" class="icon-btn" aria-label="設定">⚙️</button>
+  </div>
+  <div id="styleMenu" class="style-menu" hidden></div>
+</header>
+<main>
+  <section class="resources" aria-label="資源">
+    <div class="res"><span>🥫 罐罐</span><strong id="resCans">0</strong><small id="resRate">+0/時</small></div>
+    <div class="res"><span>❤️ 愛心</span><strong id="resHearts">0</strong><small>互動獲得</small></div>
+    <div class="res"><span>⭐ 粉絲</span><strong id="resFans">0</strong><small id="resStage">幼貓</small></div>
+  </section>
+  <section class="stage-bar">
+    <div class="stage-line"><strong id="stageName">幼貓</strong><span id="stageNext"></span></div>
+    <div class="progress"><div id="stageProgress"></div></div>
+    <p id="stageDesc" class="stage-desc"></p>
+  </section>
+  <section class="scene" id="scene" aria-label="邱子廷的房間">
+    <div class="scene-bg"></div>
+    <div id="sceneItems"></div>
+    <button id="catBtn" class="cat" aria-label="點邱子廷">
+      <span id="catEmoji">🐱</span>
+      <span id="catAccessory"></span>
+    </button>
+    <div id="bubble" class="bubble" hidden></div>
+    <div id="floatLayer"></div>
+  </section>
+  <section class="needs" aria-label="狀態">
+    <div>🍽️ 飽足<div class="need-bar"><div id="needFull"></div></div></div>
+    <div>😊 心情<div class="need-bar"><div id="needMood"></div></div></div>
+    <div>⚡ 體力<div class="need-bar"><div id="needEnergy"></div></div></div>
+  </section>
+  <section class="interactions">
+    <button id="feedBtn" class="act-btn">🍽️ 餵食</button>
+    <button id="petBtn" class="act-btn">🤲 摸頭</button>
+    <button id="playBtn" class="act-btn">🪶 玩耍</button>
+    <button id="streamBtn" class="act-btn" hidden>🎥 直播</button>
+  </section>
+  <nav class="tabs" role="tablist">
+    <button data-tab="facilities" class="tab active">🏠 設施</button>
+    <button data-tab="tasks" class="tab">📋 任務</button>
+    <button data-tab="collection" class="tab">📖 圖鑑</button>
+  </nav>
+  <section id="tab-facilities" class="panel"></section>
+  <section id="tab-tasks" class="panel" hidden></section>
+  <section id="tab-collection" class="panel" hidden></section>
+</main>
+<div id="modal" class="modal" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-panel" role="dialog" aria-modal="true">
+    <div class="modal-header"><h2 id="modalTitle"></h2><button id="modalClose" class="icon-btn" aria-label="關閉">✕</button></div>
+    <div id="modalBody" class="modal-body"></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<button id="reloadBtn" class="pwa-reload-btn" hidden aria-label="重新整理"></button>
+<script type="module" src="boot.js?v=1"></script>
+</body>
+</html>
