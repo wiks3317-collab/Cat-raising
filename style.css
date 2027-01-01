@@ -289,3 +289,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .tabs,.panel{scroll-margin-top:calc(var(--topbar-h) + var(--resources-h) + 186px)}
 @media(min-width:700px){.scene.compact{height:186px;min-height:186px}}
 .gear-item .fname,.gear-slot .fname{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* v10 場景抽動修正：compact 縮小以 margin 補回，文件高度不變、不反覆切換 */
+:root{--scene-h:max(360px,min(48dvh,390px))}
+.scene{height:var(--scene-h);min-height:var(--scene-h);transition:height .22s ease,min-height .22s ease,margin-bottom .22s ease;will-change:height}
+.scene.compact{height:176px;min-height:176px;margin-bottom:calc(var(--scene-h) - 176px)}
+@media(min-width:700px){:root{--scene-h:410px}.scene.compact{height:186px;min-height:186px;margin-bottom:calc(var(--scene-h) - 186px)}}

@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=9";
+import * as G from "./game-core.js?v=10";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -57,7 +57,7 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=9";
+  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=10";
   if (!catImg.src.endsWith(src)) catImg.src = src;
   catImg.style.height = [148, 160, 178, 186, 196, 196, 192, 192, 186, 190, 198, 202][st] + "px";
   const acc = $("catAccessory");
@@ -149,7 +149,7 @@ function renderCollection() {
   $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・每項永久產量 +1%（目前 +${s.collection.length}%）・通關：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=9" alt="">` : (got ? c.icon : "❓");
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=10" alt="">` : (got ? c.icon : "❓");
     return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
 }
@@ -409,14 +409,22 @@ $("settingsBtn").addEventListener("click", () => {
     $("resetYes").addEventListener("click", () => { s = G.newState(); lastStage = 0; closeModal(); toast("重新開始養邱子廷"); afterChange(); });
   });
 });
-// 場景凍結 compact：捲到場景貼齊資源列時縮小，避免擋住下方內容
+// 場景凍結 compact：外層固定高度占位＋遲滯切換，避免縮小改變文件高度造成抽動
+let sceneCompact = false, sceneTicking = false;
 function updateSceneCompact() {
   const scene = $("scene"), res = document.querySelector(".resources");
   if (!scene || !res) return;
   const stickTop = res.getBoundingClientRect().bottom;
-  scene.classList.toggle("compact", scene.getBoundingClientRect().top <= stickTop + 2 && scrollY > 40);
+  const wrapTop = scene.getBoundingClientRect().top;
+  if (!sceneCompact && wrapTop <= stickTop + 2) sceneCompact = true;
+  else if (sceneCompact && scrollY <= 4) sceneCompact = false;
+  scene.classList.toggle("compact", sceneCompact);
 }
-addEventListener("scroll", updateSceneCompact, { passive: true });
+addEventListener("scroll", () => {
+  if (sceneTicking) return;
+  sceneTicking = true;
+  requestAnimationFrame(() => { sceneTicking = false; updateSceneCompact(); });
+}, { passive: true });
 addEventListener("resize", updateSceneCompact);
 // main loop + offline
 const offline = G.offlineGain(s);
@@ -522,7 +530,7 @@ function battleHtml() {
   const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100));
   return `<div class="battle">
     <div class="fighter" id="fighterCat">
-      <img src="stage-${stage.img}.png?v=9" alt="邱子廷">
+      <img src="stage-${stage.img}.png?v=10" alt="邱子廷">
       <div class="fname">邱子廷（${stage.name}）</div>
       <div class="hp-bar"><div style="width:${pct(b.cat.hp, b.cat.maxHp)}%"></div></div>
       <small>❤️ ${b.cat.hp}/${b.cat.maxHp}</small>
