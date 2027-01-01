@@ -254,3 +254,38 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .scene-icon{font-size:25px;line-height:1.15}
 .scene-item .lvl{position:static;background:var(--primary);color:var(--primary-text);font-size:10px;font-weight:700;line-height:1.3;border-radius:var(--radius-chip);padding:0 5px;white-space:nowrap}
 @media(min-width:700px){.scene{height:380px}.cat{bottom:108px}#catImg{max-height:220px}.bubble{bottom:336px}}
+
+/* v9：頂部六資源、階段整合進場景、場景凍結 compact、背包排序 */
+:root{--resources-h:138px}
+.resources{grid-template-columns:1.25fr 1fr 1fr;gap:6px;height:var(--resources-h)}
+.res{height:58px;padding:6px 10px;gap:0;align-content:center}
+.res span{font-size:12px;line-height:1.2}
+.res strong{font-size:17px;line-height:1.2}
+.res small{font-size:11px;line-height:1.2}
+.scene{position:sticky;top:calc(var(--topbar-h) + var(--resources-h));z-index:48;height:min(48dvh,390px);min-height:360px;transition:height .18s ease,min-height .18s ease}
+.scene-stage{position:absolute;top:8px;left:8px;right:8px;z-index:8;background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--line);border-radius:var(--radius-card);padding:7px 11px;box-shadow:var(--shadow)}
+.scene-stage .stage-line{font-size:15px}
+.scene-stage .progress{margin:5px 0 3px;height:8px}
+.scene-stage .stage-desc{margin:0;font-size:12px}
+.wish-bubble{top:86px}
+.scene.compact{height:158px;min-height:158px}
+.scene.compact .stage-desc{display:none}
+.scene.compact .scene-stage{padding:5px 10px}
+.scene.compact .cat{bottom:30px}
+.scene.compact #catImg{height:92px!important;max-height:92px}
+.scene.compact .cat-accessory{font-size:24px}
+.scene.compact #sceneItems{display:none}
+.scene.compact .wish-bubble{top:52px;font-size:13px;max-width:62%;padding:6px 9px}
+.scene.compact .bubble{bottom:128px}
+.scene.compact .golden-can{width:48px;height:48px;font-size:26px}
+.scene.compact .frenzy-wrap{bottom:5px;padding:3px 9px}
+.bag-sort span{margin-right:auto}
+@media(min-width:700px){.scene{height:410px}.scene.compact{height:170px;min-height:170px}}
+/* v9 compact 修正：貓移到右側不被階段條/需求泡泡遮住 */
+.scene.compact{height:176px;min-height:176px}
+.scene.compact .cat{left:73%;bottom:28px}
+.scene.compact #catImg{height:84px!important;max-height:84px}
+.scene.compact .wish-bubble{max-width:52%}
+.tabs,.panel{scroll-margin-top:calc(var(--topbar-h) + var(--resources-h) + 186px)}
+@media(min-width:700px){.scene.compact{height:186px;min-height:186px}}
+.gear-item .fname,.gear-slot .fname{white-space:normal;overflow:visible;text-overflow:clip}

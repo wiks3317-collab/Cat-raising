@@ -475,11 +475,16 @@ export function regenStamina(s, now = Date.now()) {
   const r = s.rpg; if (!r) return;
   const max = staminaMax(s);
   if (r.stamina === undefined) { r.stamina = max; r.staminaAt = now; return; }
-  if (r.stamina >= max) { r.stamina = Math.min(r.stamina, max); r.staminaAt = now; return; }
+  if (r.stamina >= max) { r.staminaAt = now; return; } // 通關獎勵可超上限暫存，不被回復邏輯砍掉
   const gained = Math.floor((now - (r.staminaAt ?? now)) / STAMINA_REGEN_MS);
   if (gained > 0) { r.stamina = Math.min(max, r.stamina + gained); r.staminaAt = r.stamina >= max ? now : (r.staminaAt ?? now) + gained * STAMINA_REGEN_MS; }
 }
 export function battleStaminaCost(n) { return levelInfo(n).boss ? 8 : 5; }
+// v9 通關獎勵體力：至少補回挑戰消耗還多一點，可連續通關；首通再多給
+export function battleStaminaReward(n, firstClear = false) {
+  return battleStaminaCost(n) + (levelInfo(n).boss ? 3 : 2) + (firstClear ? 2 : 0);
+}
+export const SWEEP_STAMINA_REWARD = 2; // 掃蕩少量回體力，避免無限刷
 export function refillStamina(s, now = Date.now()) { // 20愛心補滿
   const r = ensureRpg(s, now);
   if (s.hearts < 20 || r.stamina >= staminaMax(s)) return false;
@@ -662,8 +667,10 @@ export function settleBattle(s, b, rand = Math.random) {
   earn(s, cans);
   const stones = (levelInfo(b.level).boss ? 5 : 1 + Math.floor(rand() * 3)) + (firstClear ? 3 : 0);
   r.stones += stones;
+  const staminaReward = battleStaminaReward(b.level, firstClear);
+  r.stamina = (r.stamina || 0) + staminaReward; // 可超過上限暫存
   const drop = grantDrop(s, b.level, rand, firstClear);
-  return { win: true, firstClear, cans, stones, drop };
+  return { win: true, firstClear, cans, stones, drop, staminaReward, stamina: r.stamina };
 }
 export function canChallenge(s, n) { return n >= 1 && n <= TOTAL_LEVELS && n <= ensureRpg(s).cleared + 1; }
 export function startBattle(s, n, now = Date.now()) {
@@ -685,9 +692,29 @@ export function sweepLevel(s, n, now = Date.now(), rand = Math.random) {
   const stones = levelInfo(n).boss ? 4 : 1 + Math.floor(rand() * 2);
   r.stones += stones;
   const drop = rand() < 0.25 ? grantDrop(s, n, rand, true) : null;
-  return { cans, stones, drop };
+  r.stamina += SWEEP_STAMINA_REWARD;
+  return { cans, stones, drop, staminaReward: SWEEP_STAMINA_REWARD, stamina: r.stamina };
 }
 export function collectionProgress(s) {
   const r = ensureRpg(s);
   return { seen: r.seen.length, total: SERIES.length * SLOTS.length * RARITIES.length };
+}
+// v9 背包排序：類別（部位）／等級（強化）／稀有度／戰力；已裝備排最前並標示
+export const BAG_SORTS = [
+  { id: "category", label: "類別" },
+  { id: "level", label: "等級" },
+  { id: "rarity", label: "稀有度" },
+  { id: "power", label: "戰力" },
+];
+export function sortBag(items, mode = "power", equipped = {}) {
+  const slotOrder = Object.fromEntries(SLOTS.map((sl, i) => [sl.id, i]));
+  const isEq = item => equipped[item.slot] === item.id ? 0 : 1;
+  const byPower = (a, b) => itemPower(b) - itemPower(a);
+  const cmp = {
+    category: (a, b) => slotOrder[a.slot] - slotOrder[b.slot] || b.rarity - a.rarity || (b.lv || 0) - (a.lv || 0) || byPower(a, b),
+    level: (a, b) => (b.lv || 0) - (a.lv || 0) || b.rarity - a.rarity || byPower(a, b),
+    rarity: (a, b) => b.rarity - a.rarity || (b.lv || 0) - (a.lv || 0) || byPower(a, b),
+    power: byPower,
+  }[mode] || byPower;
+  return [...items].sort((a, b) => isEq(a) - isEq(b) || cmp(a, b));
 }

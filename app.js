@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=8";
+import * as G from "./game-core.js?v=9";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -10,6 +10,7 @@ const MEOWS = ["喵～", "喵嗚！", "呼嚕呼嚕…", "罐罐呢？", "摸我
 const STYLES = [["cute", "可愛"], ["tech", "科技"], ["literary", "文青"], ["industrial", "工業"], ["minimal", "極簡"], ["retro", "復古"]];
 let lastStage = G.stageOf(s), eventTimer = null;
 let buyMode = ["1", "10", "100", "max"].includes(localStorage.getItem("cat-raising-buy-mode")) ? localStorage.getItem("cat-raising-buy-mode") : "1";
+let bagSort = ["category", "level", "rarity", "power"].includes(localStorage.getItem("cat-raising-bag-sort")) ? localStorage.getItem("cat-raising-bag-sort") : "power";
 // 依目前模式算這張卡要升幾級與總成本；MAX 買不起時顯示 1 級成本並反灰
 function bulkPlan(maxAffordable, costOf) {
   if (buyMode === "max") {
@@ -39,7 +40,14 @@ function render() {
   $("resRate").textContent = "+" + G.fmt(G.ratePerSec(s) * 3600) + "/時";
   $("resHearts").textContent = G.fmt(s.hearts);
   $("resFans").textContent = G.fmt(s.fans);
-  $("resStage").textContent = stage.name + (s.cleared ? " 🎉" : "");
+  $("resFansNote").textContent = s.cleared ? "已通關 🎉" : "直播獲得";
+  const rpgTop = G.ensureRpg(s, Date.now());
+  $("resPower").textContent = G.fmt(G.totalPower(s));
+  $("resEquipBonus").textContent = "裝備產量 +" + ((G.equipProductionBonus(s) - 1) * 100).toFixed(1) + "%";
+  $("resStamina").textContent = rpgTop.stamina + "/" + G.staminaMax(s);
+  $("resStaminaNote").textContent = rpgTop.stamina > G.staminaMax(s) ? "通關獎勵暫存中" : "3分鐘回復1點";
+  $("resStones").textContent = G.fmt(rpgTop.stones);
+  $("resCleared").textContent = "通關 " + rpgTop.cleared + "/" + G.TOTAL_LEVELS + " 關";
   $("stageName").textContent = "階段：" + stage.name;
   $("stageDesc").textContent = stage.desc;
   const next = G.STAGES[st + 1];
@@ -49,7 +57,7 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=8";
+  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=9";
   if (!catImg.src.endsWith(src)) catImg.src = src;
   catImg.style.height = [148, 160, 178, 186, 196, 196, 192, 192, 186, 190, 198, 202][st] + "px";
   const acc = $("catAccessory");
@@ -141,7 +149,7 @@ function renderCollection() {
   $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・每項永久產量 +1%（目前 +${s.collection.length}%）・通關：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=8" alt="">` : (got ? c.icon : "❓");
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=9" alt="">` : (got ? c.icon : "❓");
     return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
 }
@@ -401,13 +409,22 @@ $("settingsBtn").addEventListener("click", () => {
     $("resetYes").addEventListener("click", () => { s = G.newState(); lastStage = 0; closeModal(); toast("重新開始養邱子廷"); afterChange(); });
   });
 });
+// 場景凍結 compact：捲到場景貼齊資源列時縮小，避免擋住下方內容
+function updateSceneCompact() {
+  const scene = $("scene"), res = document.querySelector(".resources");
+  if (!scene || !res) return;
+  const stickTop = res.getBoundingClientRect().bottom;
+  scene.classList.toggle("compact", scene.getBoundingClientRect().top <= stickTop + 2 && scrollY > 40);
+}
+addEventListener("scroll", updateSceneCompact, { passive: true });
+addEventListener("resize", updateSceneCompact);
 // main loop + offline
 const offline = G.offlineGain(s);
 setInterval(() => { G.tick(s, 1); render(); }, 1000);
 setInterval(save, 10000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 addEventListener("beforeunload", save);
-render(); scheduleEvent(); scheduleGolden();
+render(); scheduleEvent(); scheduleGolden(); updateSceneCompact();
 if (offline > 0) {
   openModal("🌙 歡迎回來", `<p>你不在的時候，邱子廷自己賺了 🥫<b>${G.fmt(offline)}</b> 罐罐！</p><div class="row"><button class="primary" id="mOk">好乖</button></div>`);
   $("mOk").addEventListener("click", closeModal);
@@ -434,12 +451,7 @@ function statLine(st) {
 }
 function renderRpg() {
   const r = G.ensureRpg(s, Date.now()), cs = G.catStats(s), set = G.setBonus(s);
-  const head = `<div class="rpg-head">
-    <div><strong>⚔️ 戰力 ${G.fmt(G.totalPower(s))}</strong><small>裝備產量加成 +${((G.equipProductionBonus(s) - 1) * 100).toFixed(1)}%</small></div>
-    <div><strong>🔋 體力 ${r.stamina}/${G.staminaMax(s)}</strong><small>3分鐘回復1點</small></div>
-    <div><strong>💎 強化石 ${r.stones}</strong><small>通關 ${r.cleared}/${G.TOTAL_LEVELS} 關</small></div>
-  </div>
-  <div class="rpg-stats">❤️生命 ${cs.hp}・⚔️攻擊 ${cs.atk}・🛡️防禦 ${cs.def}・💨速度 ${cs.spd}・🎯暴擊 ${cs.crit}%</div>
+  const head = `<div class="rpg-stats">❤️生命 ${cs.hp}・⚔️攻擊 ${cs.atk}・🛡️防禦 ${cs.def}・💨速度 ${cs.spd}・🎯暴擊 ${cs.crit}%</div>
   <div class="buy-mode" role="group" aria-label="冒險檢視"><span>冒險</span>
     <button data-rpgview="map" class="${rpgView === "map" ? "active" : ""}">🗺️ 地圖</button>
     <button data-rpgview="gear" class="${rpgView === "gear" ? "active" : ""}">🎒 裝備</button>
@@ -468,13 +480,13 @@ function rpgMapHtml(r) {
     <div class="fic">${info.icon}</div>
     <div class="finfo"><div class="fname">第 ${selLevel} 關 ${info.name}${info.boss ? " 👑BOSS" : ""}</div>
     <div class="fdesc">${info.chapterName}・建議階段「${G.STAGES[G.recommendedStage(selLevel)].name}」・敵 ❤️${es.hp} ⚔️${es.atk} 🛡️${es.def}</div>
-    <div class="frate">獎勵 🥫約${G.fmt(G.levelRewardCans(s, selLevel, selLevel > r.cleared))}・💎強化石・裝備掉落${info.boss ? "（必掉）" : ""}・體力 ${cost}</div></div>
+    <div class="frate">獎勵 🥫約${G.fmt(G.levelRewardCans(s, selLevel, selLevel > r.cleared))}・💎強化石・裝備掉落${info.boss ? "（必掉）" : ""}・消耗體力 ${cost}・通關 +${G.battleStaminaReward(selLevel, selLevel > r.cleared)} 體力</div></div>
     <div class="level-actions">
       <button class="buy-btn" data-challenge="${selLevel}" ${canFight ? "" : "disabled"}>⚔️ 挑戰</button>
       <button class="buy-btn sweep" data-sweep="${selLevel}" ${canSweep ? "" : "disabled"}>🧹 掃蕩</button>
     </div>
   </div>
-  <p class="rpg-note">掃蕩已通關關卡快速領 70% 獎勵。裝備戰力會轉成產量加成（最高 +50%）。</p>`;
+  <p class="rpg-note">通關獎勵體力補回消耗還多一點，可連續通關（可超上限暫存）。掃蕩已通關關卡快速領 70% 獎勵＋${G.SWEEP_STAMINA_REWARD} 體力。裝備戰力會轉成產量加成（最高 +50%）。</p>`;
 }
 function rpgGearHtml(r, set) {
   const equipped = G.SLOTS.map(sl => {
@@ -485,7 +497,7 @@ function rpgGearHtml(r, set) {
       ${item ? `<button class="claim-btn" data-unequip="${sl.id}">卸下</button>` : ""}</div>`;
   }).join("");
   const prog = G.collectionProgress(s);
-  const bag = r.bag.length ? [...r.bag].sort((a, b) => G.itemPower(b) - G.itemPower(a)).map(item => {
+  const bag = r.bag.length ? G.sortBag(r.bag, bagSort, r.equipped).map(item => {
     const isEq = r.equipped[item.slot] === item.id;
     const cost = G.enhanceCost(item), cansCost = G.enhanceCansCost(s, item);
     const canEnh = item.lv < G.ENHANCE_MAX && r.stones >= cost.stones && s.cans >= cansCost;
@@ -502,14 +514,15 @@ function rpgGearHtml(r, set) {
   }).join("") : `<p class="rpg-note">背包是空的，去挑戰關卡掉裝備吧！</p>`;
   return `<h3 class="rpg-h">🎽 已裝備</h3>${equipped}
   ${set.labels.length ? `<p class="rpg-note">套裝效果：${set.labels.join("；")}</p>` : `<p class="rpg-note">同系列裝備 2 件／4 件有套裝加成。</p>`}
-  <h3 class="rpg-h">🎒 背包（${r.bag.length}/${G.BAG_MAX}）・裝備圖鑑 ${prog.seen}/${prog.total}</h3>${bag}`;
+  <h3 class="rpg-h">🎒 背包（${r.bag.length}/${G.BAG_MAX}）・裝備圖鑑 ${prog.seen}/${prog.total}</h3>
+  <div class="buy-mode bag-sort" role="group" aria-label="背包排序"><span>排序</span>${G.BAG_SORTS.map(o => `<button data-bagsort="${o.id}" class="${bagSort === o.id ? "active" : ""}" aria-pressed="${bagSort === o.id}">${o.label}</button>`).join("")}</div>${bag}`;
 }
 function battleHtml() {
   const b = battle, stage = G.STAGES[G.stageOf(s)];
   const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100));
   return `<div class="battle">
     <div class="fighter" id="fighterCat">
-      <img src="stage-${stage.img}.png?v=8" alt="邱子廷">
+      <img src="stage-${stage.img}.png?v=9" alt="邱子廷">
       <div class="fname">邱子廷（${stage.name}）</div>
       <div class="hp-bar"><div style="width:${pct(b.cat.hp, b.cat.maxHp)}%"></div></div>
       <small>❤️ ${b.cat.hp}/${b.cat.maxHp}</small>
@@ -561,7 +574,7 @@ function bindBattle() {
       const dropText = res.drop ? (res.drop.autoDecomposed
         ? `<p>🎒 背包滿了，掉落的「${res.drop.item.name}」自動分解成 💎${res.drop.autoDecomposed}</p>`
         : `<p>🎁 掉落裝備：<b>${res.drop.item.name}</b>（${G.RARITIES[res.drop.item.rarity].name}）${statLine(G.itemStats(res.drop.item))}</p>`) : "";
-      openModal("🎉 勝利！", `<p>${res.firstClear ? "首次通關！" : ""}獲得 🥫${G.fmt(res.cans)} 罐罐、💎${res.stones} 強化石。</p>${dropText}
+      openModal("🎉 勝利！", `<p>${res.firstClear ? "首次通關！" : ""}獲得 🥫${G.fmt(res.cans)} 罐罐、💎${res.stones} 強化石、🔋+${res.staminaReward} 體力（目前 ${res.stamina}/${G.staminaMax(s)}，可連續通關）。</p>${dropText}
         <div class="row"><button class="primary" id="mOk">收下</button></div>`);
       if (selLevel < G.TOTAL_LEVELS && res.firstClear) selLevel++;
       selChapter = Math.floor((selLevel - 1) / 10);
@@ -576,6 +589,8 @@ function bindBattle() {
 document.addEventListener("click", e => {
   const view = e.target.closest("[data-rpgview]");
   if (view) { rpgView = view.dataset.rpgview; render(); return; }
+  const sortBtn = e.target.closest("[data-bagsort]");
+  if (sortBtn) { bagSort = sortBtn.dataset.bagsort; localStorage.setItem("cat-raising-bag-sort", bagSort); render(); return; }
   const refill = e.target.closest("[data-rpgrefill]");
   if (refill) { toast(G.refillStamina(s) ? "體力補滿啦 🔋" : "愛心不足（需20）或體力已滿"); afterChange(); return; }
   const ch = e.target.closest("[data-chapter]");
@@ -587,7 +602,7 @@ document.addEventListener("click", e => {
   const sweep = e.target.closest("[data-sweep]");
   if (sweep) {
     const res = G.sweepLevel(s, +sweep.dataset.sweep);
-    if (res) toast("🧹 掃蕩完成 🥫+" + G.fmt(res.cans) + " 💎+" + res.stones + (res.drop ? " 🎁" + res.drop.item.name : ""));
+    if (res) toast("🧹 掃蕩完成 🥫+" + G.fmt(res.cans) + " 💎+" + res.stones + " 🔋+" + res.staminaReward + " 體力" + (res.drop ? " 🎁" + res.drop.item.name : ""));
     else toast("體力不足");
     afterChange(); return;
   }

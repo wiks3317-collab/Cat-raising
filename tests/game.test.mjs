@@ -421,3 +421,50 @@ test("RPG 進度模擬：養成推進＋每日冒險可通50關", () => {
   }
   assert.ok(clearDay && clearDay <= 21, "clearDay=" + clearDay);
 });
+
+test("v9 通關獎勵體力：補回消耗可連續通關、超上限暫存、掃蕩少量", () => {
+  for (const n of [1, 5, 10, 20, 50]) {
+    assert.ok(G.battleStaminaReward(n, false) >= G.battleStaminaCost(n), "關" + n);
+    assert.ok(G.battleStaminaReward(n, true) > G.battleStaminaReward(n, false));
+  }
+  const s = gearedState(4, 1, 5); s.rpg.cleared = 10; s.rpg.stamina = G.staminaMax(s);
+  const before = s.rpg.stamina;
+  const b = G.startBattle(s, 11, 0);
+  assert.ok(b && s.rpg.stamina === before - G.battleStaminaCost(11));
+  let guard = 0;
+  while (!b.over && guard++ < 100) G.playerAction(b, "pounce", seeded(guard + 500)) , G.playerAction(b, "paw", seeded(guard + 900));
+  if (b.win) {
+    const res = G.settleBattle(s, b, seeded(777));
+    assert.ok(res.staminaReward >= G.battleStaminaCost(11));
+    assert.ok(s.rpg.stamina >= before, "通關後體力不減反增，可連續通關");
+    // 超上限暫存不被回復砍掉
+    s.rpg.stamina = G.staminaMax(s) + 20; s.rpg.staminaAt = 0;
+    G.regenStamina(s, G.STAMINA_REGEN_MS * 10);
+    assert.equal(s.rpg.stamina, G.staminaMax(s) + 20);
+  }
+  const s2 = gearedState(2, 0, 3); s2.rpg.cleared = 5; s2.rpg.stamina = 30;
+  const sweep = G.sweepLevel(s2, 5, 0, seeded(31));
+  assert.equal(sweep.staminaReward, G.SWEEP_STAMINA_REWARD);
+  assert.ok(sweep.staminaReward < G.battleStaminaCost(5), "掃蕩只少量回體力");
+  assert.equal(s2.rpg.stamina, 30 - G.battleStaminaCost(5) + G.SWEEP_STAMINA_REWARD);
+});
+test("v9 背包排序：類別/等級/稀有度/戰力、已裝備優先", () => {
+  const mk = (id, slot, rarity, lv, atk) => ({ id, slot, rarity, series: "sun", tier: 1, lv, name: id, stats: { hp: 0, atk, def: 0, spd: 0, crit: 0 } });
+  const items = [
+    mk("cloak-low", "cloak", 0, 1, 5),
+    mk("collar-epic", "collar", 2, 0, 8),
+    mk("weapon-legend", "weapon", 3, 2, 30),
+    mk("hat-rare-hi", "hat", 1, 12, 6),
+    mk("collar-common-hi", "collar", 0, 15, 50),
+  ];
+  const equipped = { cloak: "cloak-low" };
+  const byCat = G.sortBag(items, "category", equipped).map(i => i.id);
+  assert.equal(byCat[0], "cloak-low", "已裝備優先");
+  assert.deepEqual(byCat.slice(1), ["collar-epic", "collar-common-hi", "hat-rare-hi", "weapon-legend"]);
+  assert.equal(G.sortBag(items, "level", {})[0].id, "collar-common-hi");
+  assert.equal(G.sortBag(items, "rarity", {})[0].id, "weapon-legend");
+  assert.equal(G.sortBag(items, "power", {})[0].id, "collar-common-hi");
+  assert.equal(G.sortBag(items, "unknown", {})[0].id, "collar-common-hi", "未知模式退回戰力");
+  assert.equal(items[0].id, "cloak-low", "不修改原陣列");
+  assert.deepEqual(G.BAG_SORTS.map(o => o.id), ["category", "level", "rarity", "power"]);
+});
