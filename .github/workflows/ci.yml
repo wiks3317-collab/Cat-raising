@@ -1,0 +1,108 @@
+# 邱子廷養成記 CI
+# 使用方式：把這個檔案放到 repo 的 .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run tests
+        run: node --test tests/*.test.mjs
+
+      - name: JS syntax check
+        run: |
+          fail=0
+          # .js 可能是 ES module，複製成 .mjs 再檢查語法（純 script 也能通過）
+          while IFS= read -r -d '' f; do
+            tmp="$(mktemp --suffix=.mjs)"
+            cp "$f" "$tmp"
+            if ! node --check "$tmp"; then
+              echo "::error file=$f::JS syntax error in $f"
+              fail=1
+            fi
+            rm -f "$tmp"
+          done < <(find . -name '*.js' -not -path './.git/*' -print0)
+          while IFS= read -r -d '' f; do
+            if ! node --check "$f"; then
+              echo "::error file=$f::JS syntax error in $f"
+              fail=1
+            fi
+          done < <(find . -name '*.mjs' -not -path './.git/*' -print0)
+          exit $fail
+
+      - name: Check no inline script or event handlers
+        run: |
+          fail=0
+          # <script> 必須有 src，不允許 inline script（CSP script-src 'self'）
+          if grep -RInP --include='*.html' '<script\b(?![^>]*\bsrc\s*=)[^>]*>' .; then
+            echo "::error::Inline <script> found; move JS to an external file"
+            fail=1
+          fi
+          # 不允許 onclick 等 inline 事件處理器
+          if grep -RInE --include='*.html' '\bon[a-z]+\s*=' .; then
+            echo "::error::Inline event handler (onclick etc.) found; use addEventListener"
+            fail=1
+          fi
+          exit $fail
+
+      - name: Check local links exist
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+          from urllib.parse import unquote, urlsplit
+
+          missing = []
+
+          def check(ref, base_dir, source):
+              if not ref or ref.startswith(('#', 'data:', 'mailto:', 'tel:', 'javascript:')):
+                  return
+              if re.match(r'^[a-z][a-z0-9+.-]*://', ref) or ref.startswith('//'):
+                  return
+              path = unquote(urlsplit(ref).path)
+              if not path or path == '.':
+                  return
+              target = os.path.normpath(os.path.join('.', path.lstrip('/'))) \
+                  if path.startswith('/') else \
+                  os.path.normpath(os.path.join(base_dir, path))
+              if not os.path.exists(target):
+                  missing.append(f"{source}: {ref} -> {target} (missing)")
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d != '.git']
+              for name in files:
+                  if name.endswith('.html'):
+                      p = os.path.join(root, name)
+                      html = open(p, encoding='utf-8').read()
+                      for ref in re.findall(r'(?:href|src)\s*=\s*["\']([^"\']+)["\']', html):
+                          check(ref, root, p)
+
+          manifest = 'manifest.webmanifest'
+          if os.path.exists(manifest):
+              data = json.load(open(manifest, encoding='utf-8'))
+              for icon in data.get('icons', []):
+                  check(icon.get('src', ''), '.', manifest)
+
+          if missing:
+              print('\n'.join(missing))
+              sys.exit(1)
+          print('All local links OK')
+          PY
