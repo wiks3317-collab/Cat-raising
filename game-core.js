@@ -67,6 +67,7 @@ export function newState(now = Date.now()) {
     stats: { clicks: 0, feeds: 0, pets: 0, plays: 0, streams: 0, jobs: 0, events: 0, buys: 0, wishes: 0, frenzies: 0, golden: 0, minigames: 0 },
     collection: [], daily: null, commissions: [], cleared: false,
     wish: null, frenzyCount: 0, frenzyLast: 0, frenzyUntil: 0, nextGoldenAt: 0,
+    rpg: null,
     lastSeen: now, createdAt: now, cooldowns: {},
   };
 }
@@ -127,7 +128,7 @@ export function registerClick(s, now = Date.now()) {
 export function productionRate(s) {
   let r = 0;
   for (const f of FACILITIES) r += facilityRate(f, s.facilities[f.id] || 0);
-  return r * moodFactor(s) * stageBonus(s) * collectionBonus(s);
+  return r * moodFactor(s) * stageBonus(s) * collectionBonus(s) * equipProductionBonus(s);
 }
 export function ratePerSec(s, now = Date.now()) { return productionRate(s) * frenzyFactor(s, now); }
 // 點擊力量 v5 下修：每級 ×1.5（原 ×2），產量連動 1 + 0.3×等級 秒（原 2 + 等級 秒）
@@ -337,8 +338,356 @@ export function checkCollection(s) {
   return got;
 }
 export function fmt(n) {
-  if (n < 1000) return Math.floor(n).toString();
-  if (n < 10000) return (n / 1000).toFixed(1) + "千";
-  if (n < 1e8) return (n / 10000).toFixed(1) + "萬";
-  return (n / 1e8).toFixed(2) + "億";
+  if (!Number.isFinite(n)) return "∞";
+  const sign = n < 0 ? "-" : ""; n = Math.abs(n);
+  if (n < 10000) return sign + Math.floor(n).toString();
+  const units = [[1e16, "京"], [1e12, "兆"], [1e8, "億"], [1e4, "萬"]];
+  for (const [base, unit] of units) {
+    if (n >= base) {
+      const v = n / base;
+      const text = v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+      return sign + text.replace(/\.0+$|(\.\d)0$/, "$1") + unit;
+    }
+  }
+  return sign + Math.floor(n).toString();
+}
+
+// ============ RPG 系統 v6：冒險關卡／回合戰鬥／裝備收集／強化 ============
+export const CHAPTERS = [
+  { name: "客廳大冒險", icon: "🛋️", enemies: [["灰塵怪","🌫️"],["紙箱守衛","📦"],["沙發縫小妖","🛋️"],["遙控器精","📺"],["拖鞋怪","🩴"],["窗簾幽靈","🪟"],["掃地機器人","🤖"],["吸塵器","🧹"],["電風扇妖","🌀"],["吸塵器大王","🌪️"]] },
+  { name: "陽台巡邏", icon: "🌿", enemies: [["盆栽蟲","🪴"],["晾衣夾怪","👕"],["烏鴉","🐦‍⬛"],["蜜蜂","🐝"],["蝴蝶獵手","🦋"],["雨滴精","💧"],["晾衣桿妖","🎋"],["鴿子幫","🕊️"],["蟑螂偵察兵","🪳"],["烏鴉老大","🦅"]] },
+  { name: "巷口探險", icon: "🏘️", enemies: [["野狗小弟","🐶"],["機車怪","🛵"],["垃圾桶妖","🗑️"],["水溝老鼠","🐀"],["鄰居的狗","🐕"],["紙袋幽靈","🛍️"],["路燈精","💡"],["流浪貓對手","😼"],["巷口惡霸犬","🐕‍🦺"],["巷口霸主","🦁"]] },
+  { name: "市場風雲", icon: "🧺", enemies: [["魚販的貓","🐟"],["菜籃怪","🧺"],["辣椒精","🌶️"],["豆腐妖","🍮"],["雞販的雞","🐔"],["塑膠袋怪","🛍️"],["秤砣精","⚖️"],["市場烏鴉","🐦‍⬛"],["豬肉攤守衛","🥩"],["市場大魔王","👹"]] },
+  { name: "公園決戰", icon: "🌳", enemies: [["松鼠","🐿️"],["噴水池精","⛲"],["滑梯怪","🛝"],["鴨子軍團","🦆"],["大樹妖","🌳"],["風箏精","🪁"],["野餐螞蟻","🐜"],["洗澡水惡魔","🛁"],["獸醫助手","💉"],["傳說獸醫","🩺"]] },
+];
+export const LEVELS_PER_CHAPTER = 10;
+export const TOTAL_LEVELS = CHAPTERS.length * LEVELS_PER_CHAPTER;
+export function levelInfo(n) { // n: 1..50
+  const ch = Math.floor((n - 1) / LEVELS_PER_CHAPTER), idx = (n - 1) % LEVELS_PER_CHAPTER;
+  const [name, icon] = CHAPTERS[ch].enemies[idx];
+  return { n, chapter: ch, idx, boss: idx === 9, name, icon, chapterName: CHAPTERS[ch].name };
+}
+// 敵人強度以「建議養成階段」為基準，確保同階段＋適當裝備可推、卡關不超過1-2天
+export function recommendedStage(n) { return Math.min(11, Math.floor((n - 1) * 12 / TOTAL_LEVELS)); }
+export function catBaseStats(stageIdx) {
+  return {
+    hp: Math.round(80 * Math.pow(1.55, stageIdx)),
+    atk: Math.round(12 * Math.pow(1.5, stageIdx)),
+    def: Math.round(3 * Math.pow(1.45, stageIdx)),
+    spd: 10 + stageIdx * 2,
+    crit: 5 + stageIdx, // %
+  };
+}
+export function enemyStats(n) {
+  const info = levelInfo(n), base = catBaseStats(recommendedStage(n));
+  const within = 1 + info.idx * 0.04;
+  const bossHp = info.boss ? 1.9 : 1, bossAtk = info.boss ? 1.25 : 1;
+  return {
+    hp: Math.round(base.hp * 0.55 * within * bossHp),
+    atk: Math.round(base.atk * 0.62 * within * bossAtk),
+    def: Math.round(base.def * 0.7 * within),
+    spd: 8 + Math.floor(n * 0.35),
+    crit: 3 + Math.floor(n / 10),
+  };
+}
+// ---- 裝備 ----
+export const SLOTS = [
+  { id: "collar", name: "項圈", icon: "📿" },
+  { id: "hat", name: "帽子", icon: "🎩" },
+  { id: "weapon", name: "玩具武器", icon: "🧸" },
+  { id: "cloak", name: "披風", icon: "🧣" },
+];
+export const RARITIES = [
+  { id: "common", name: "普通", color: "#9e9e9e", mult: 1 },
+  { id: "rare", name: "稀有", color: "#42a5f5", mult: 1.6 },
+  { id: "epic", name: "史詩", color: "#ab47bc", mult: 2.6 },
+  { id: "legend", name: "傳說", color: "#ffa726", mult: 4.2 },
+];
+export const SERIES = [
+  { id: "sun", name: "陽光", icon: "☀️" },
+  { id: "moon", name: "月光", icon: "🌙" },
+  { id: "star", name: "星星", icon: "⭐" },
+  { id: "rainbow", name: "彩虹", icon: "🌈" },
+];
+const SLOT_NAMES = {
+  collar: ["鈴鐺項圈", "緞帶項圈", "寶石項圈", "黃金項圈"],
+  hat: ["小草帽", "紳士帽", "皇冠帽", "星空禮帽"],
+  weapon: ["逗貓棒劍", "毛線球錘", "魚乾法杖", "傳說貓爪"],
+  cloak: ["小披風", "英雄披風", "星空披風", "王者披風"],
+};
+export const ENHANCE_MAX = 15;
+export function enhanceFactor(lv) { return 1 + 0.08 * lv; } // +15 = +120%
+let itemSeq = 0;
+export function rollRarity(chapter, rand = Math.random) {
+  const weights = [[70,25,5,0],[55,35,9,1],[40,40,17,3],[30,40,24,6],[22,38,28,12]][chapter] || [70,25,5,0];
+  let r = rand() * 100;
+  for (let i = 0; i < 4; i++) { if (r < weights[i]) return i; r -= weights[i]; }
+  return 0;
+}
+export function makeItem(chapter, rand = Math.random) {
+  const slot = SLOTS[Math.floor(rand() * 4)];
+  const rarity = rollRarity(chapter, rand);
+  const series = SERIES[Math.floor(rand() * 4)];
+  const tier = chapter + 1;
+  const scale = Math.pow(1.75, chapter) * RARITIES[rarity].mult;
+  const vary = () => 0.85 + rand() * 0.35;
+  const stats = { hp: 0, atk: 0, def: 0, spd: 0, crit: 0 };
+  if (slot.id === "collar") { stats.hp = Math.round(45 * scale * vary()); stats.def = Math.round(4 * scale * vary()); }
+  if (slot.id === "hat") { stats.spd = Math.round(3 * Math.sqrt(scale) * vary()) + rarity; stats.crit = Math.round(3 * Math.sqrt(scale) * vary()) + rarity * 2; stats.hp = Math.round(20 * scale * vary()); }
+  if (slot.id === "weapon") { stats.atk = Math.round(16 * scale * vary()); stats.crit = Math.round(2 * Math.sqrt(scale) * vary()); }
+  if (slot.id === "cloak") { stats.hp = Math.round(35 * scale * vary()); stats.def = Math.round(3 * scale * vary()); stats.spd = Math.round(2 * Math.sqrt(scale) * vary()); }
+  return {
+    id: "it" + Date.now().toString(36) + (itemSeq++) + Math.floor(rand() * 1e6).toString(36),
+    slot: slot.id, rarity, series: series.id, tier, lv: 0, stats,
+    name: series.name + SLOT_NAMES[slot.id][rarity],
+  };
+}
+export function itemStats(item) {
+  const f = enhanceFactor(item.lv || 0), out = {};
+  for (const k of ["hp","atk","def","spd","crit"]) out[k] = Math.round((item.stats[k] || 0) * f);
+  return out;
+}
+export function itemPower(item) {
+  const st = itemStats(item);
+  return Math.round(st.hp / 10 + st.atk * 3 + st.def * 2 + st.spd * 2 + st.crit * 5);
+}
+export function decomposeStones(item) { return [1, 3, 8, 20][item.rarity] + Math.floor((item.lv || 0) / 2); }
+export function enhanceCost(item) {
+  const lv = item.lv || 0;
+  return { stones: 2 + lv + item.rarity * 2, cansBase: Math.round(300 * Math.pow(2.2, item.tier - 1) * Math.pow(1.45, lv) * (1 + item.rarity * 0.8)) };
+}
+// ---- RPG 狀態 ----
+export function newRpg(now = Date.now()) {
+  return { stamina: 30, staminaAt: now, stones: 0, cleared: 0, bag: [], equipped: {}, seen: [], wins: 0, sweeps: 0, battles: 0 };
+}
+export function ensureRpg(s, now = null) { // now=null 時不做體力回復（產量/掉落等內部呼叫）
+  if (!s.rpg || typeof s.rpg !== "object") s.rpg = newRpg(now ?? Date.now());
+  const r = s.rpg;
+  r.bag = Array.isArray(r.bag) ? r.bag : [];
+  r.equipped = r.equipped || {}; r.seen = Array.isArray(r.seen) ? r.seen : [];
+  r.stones = r.stones || 0; r.cleared = r.cleared || 0; r.wins = r.wins || 0; r.sweeps = r.sweeps || 0; r.battles = r.battles || 0;
+  if (now !== null) regenStamina(s, now);
+  return r;
+}
+export function staminaMax(s) { return 30 + stageOf(s) * 5; }
+export const STAMINA_REGEN_MS = 3 * 60 * 1000; // 1點/3分鐘
+export function regenStamina(s, now = Date.now()) {
+  const r = s.rpg; if (!r) return;
+  const max = staminaMax(s);
+  if (r.stamina === undefined) { r.stamina = max; r.staminaAt = now; return; }
+  if (r.stamina >= max) { r.stamina = Math.min(r.stamina, max); r.staminaAt = now; return; }
+  const gained = Math.floor((now - (r.staminaAt ?? now)) / STAMINA_REGEN_MS);
+  if (gained > 0) { r.stamina = Math.min(max, r.stamina + gained); r.staminaAt = r.stamina >= max ? now : (r.staminaAt ?? now) + gained * STAMINA_REGEN_MS; }
+}
+export function battleStaminaCost(n) { return levelInfo(n).boss ? 8 : 5; }
+export function refillStamina(s, now = Date.now()) { // 20愛心補滿
+  const r = ensureRpg(s, now);
+  if (s.hearts < 20 || r.stamina >= staminaMax(s)) return false;
+  s.hearts -= 20; r.stamina = staminaMax(s); r.staminaAt = now; return true;
+}
+export function equippedItems(s) {
+  const r = s.rpg; if (!r) return []; // 不觸發體力回復（產量計算會呼叫）
+  return SLOTS.map(sl => r.bag.find(i => i.id === r.equipped[sl.id])).filter(Boolean);
+}
+export function setBonus(s) {
+  const items = equippedItems(s);
+  const bySeries = {}, byRarity = {};
+  items.forEach(i => { bySeries[i.series] = (bySeries[i.series] || 0) + 1; byRarity[i.rarity] = (byRarity[i.rarity] || 0) + 1; });
+  let atkPct = 0, hpPct = 0, crit = 0; const labels = [];
+  for (const [id, c] of Object.entries(bySeries)) {
+    const ser = SERIES.find(x => x.id === id);
+    if (c >= 4) { atkPct += 0.2; hpPct += 0.2; crit += 10; labels.push(ser.icon + ser.name + "套裝4件：攻擊/生命+20%、暴擊+10%"); }
+    else if (c >= 2) { atkPct += 0.1; hpPct += 0.1; labels.push(ser.icon + ser.name + "套裝2件：攻擊/生命+10%"); }
+  }
+  for (const [rar, c] of Object.entries(byRarity)) {
+    if (c >= 4) { atkPct += 0.05; hpPct += 0.05; labels.push(RARITIES[rar].name + "全套：攻擊/生命+5%"); }
+  }
+  return { atkPct, hpPct, crit, labels };
+}
+export function catStats(s) {
+  const base = catBaseStats(stageOf(s));
+  const total = { ...base };
+  for (const item of equippedItems(s)) {
+    const st = itemStats(item);
+    for (const k of ["hp","atk","def","spd","crit"]) total[k] += st[k];
+  }
+  const set = setBonus(s);
+  total.hp = Math.round(total.hp * (1 + set.hpPct));
+  total.atk = Math.round(total.atk * (1 + set.atkPct));
+  total.crit += set.crit;
+  return total;
+}
+export function equipPower(s) { return equippedItems(s).reduce((a, i) => a + itemPower(i), 0); }
+export function totalPower(s) {
+  const st = catStats(s);
+  return Math.round(st.hp / 10 + st.atk * 3 + st.def * 2 + st.spd * 2 + st.crit * 5);
+}
+// 裝備戰力轉產量加成：最高+50%
+export function equipProductionBonus(s) {
+  if (!s.rpg) return 1;
+  return 1 + Math.min(0.5, Math.sqrt(equipPower(s)) / 250);
+}
+export function equipItem(s, itemId) {
+  const r = ensureRpg(s);
+  const item = r.bag.find(i => i.id === itemId);
+  if (!item) return false;
+  r.equipped[item.slot] = item.id; return true;
+}
+export function unequipItem(s, slot) { const r = ensureRpg(s); delete r.equipped[slot]; return true; }
+export function decomposeItem(s, itemId) {
+  const r = ensureRpg(s);
+  const idx = r.bag.findIndex(i => i.id === itemId);
+  if (idx < 0) return null;
+  const item = r.bag[idx];
+  if (r.equipped[item.slot] === item.id) delete r.equipped[item.slot];
+  r.bag.splice(idx, 1);
+  const stones = decomposeStones(item);
+  r.stones += stones;
+  return stones;
+}
+export function enhanceItem(s, itemId) {
+  const r = ensureRpg(s);
+  const item = r.bag.find(i => i.id === itemId);
+  if (!item || (item.lv || 0) >= ENHANCE_MAX) return false;
+  const cost = enhanceCost(item);
+  const cansCost = Math.max(cost.cansBase, Math.round(productionRate(s) * 30 * (1 + (item.lv || 0) * 0.5)));
+  if (r.stones < cost.stones || s.cans < cansCost) return false;
+  r.stones -= cost.stones; s.cans -= cansCost; item.lv = (item.lv || 0) + 1;
+  return true;
+}
+export function enhanceCansCost(s, item) {
+  const cost = enhanceCost(item);
+  return Math.max(cost.cansBase, Math.round(productionRate(s) * 30 * (1 + (item.lv || 0) * 0.5)));
+}
+// ---- 戰鬥 ----
+export const SKILLS = [
+  { id: "paw", name: "貓拳", icon: "🐾", mult: 1.0, cd: 0, desc: "普通攻擊 100%" },
+  { id: "pounce", name: "飛撲", icon: "💨", mult: 1.7, cd: 3, desc: "造成 170% 傷害，冷卻3回合" },
+  { id: "purr", name: "呼嚕治療", icon: "💖", heal: 0.28, cd: 4, desc: "回復 28% 生命，冷卻4回合" },
+  { id: "fluff", name: "炸毛威嚇", icon: "😾", mult: 0.7, debuff: 0.3, cd: 4, desc: "70%傷害＋敵攻擊-30%（2回合）" },
+];
+function damageCalc(atk, def, mult, critRate, rand) {
+  const crit = rand() * 100 < critRate;
+  const variance = 0.9 + rand() * 0.2;
+  const dmg = Math.max(1, Math.round(atk * mult * variance * 100 / (100 + def) * (crit ? 1.8 : 1)));
+  return { dmg, crit };
+}
+export function createBattle(s, n, rand = Math.random) {
+  const info = levelInfo(n), cs = catStats(s), es = enemyStats(n);
+  const b = {
+    level: n, info, round: 1, over: false, win: false,
+    cat: { ...cs, maxHp: cs.hp },
+    enemy: { ...es, maxHp: es.hp, name: info.name, icon: info.icon },
+    cooldowns: {}, debuffTurns: 0, log: [],
+  };
+  if (es.spd > cs.spd) { // 敵人較快，先攻
+    const { dmg, crit } = damageCalc(es.atk, cs.def, 1, es.crit, rand);
+    b.cat.hp = Math.max(0, b.cat.hp - dmg);
+    b.log.push({ side: "enemy", text: info.name + " 先攻造成 " + dmg + " 傷害" + (crit ? "（暴擊！）" : ""), dmg, crit });
+    if (b.cat.hp <= 0) { b.over = true; b.win = false; }
+  }
+  return b;
+}
+// 玩家使用技能，回傳事件列表（給 UI 動畫）；戰鬥結束時 b.over
+export function playerAction(b, skillId, rand = Math.random) {
+  const events = [];
+  if (b.over) return events;
+  const skill = SKILLS.find(x => x.id === skillId) || SKILLS[0];
+  if ((b.cooldowns[skill.id] || 0) > 0) return events;
+  if (skill.cd) b.cooldowns[skill.id] = skill.cd + 1; // 本回合結束扣1
+  if (skill.heal) {
+    const amount = Math.round(b.cat.maxHp * skill.heal);
+    b.cat.hp = Math.min(b.cat.maxHp, b.cat.hp + amount);
+    events.push({ side: "cat", skill: skill.id, heal: amount, text: "邱子廷 " + skill.icon + skill.name + " 回復 " + amount + " 生命" });
+  } else {
+    const { dmg, crit } = damageCalc(b.cat.atk, b.enemy.def, skill.mult, b.cat.crit, rand);
+    b.enemy.hp = Math.max(0, b.enemy.hp - dmg);
+    events.push({ side: "cat", skill: skill.id, dmg, crit, text: "邱子廷 " + skill.icon + skill.name + " 造成 " + dmg + " 傷害" + (crit ? "（暴擊！）" : "") });
+    if (skill.debuff) { b.debuffTurns = 2; events.push({ side: "cat", text: b.enemy.name + " 被嚇到，攻擊下降！" }); }
+  }
+  if (b.enemy.hp <= 0) { b.over = true; b.win = true; events.push({ side: "sys", text: "🎉 勝利！" }); b.log.push(...events); return events; }
+  // 敵人回合：每3回合重擊
+  const heavy = b.round % 3 === 0;
+  const atkMult = (heavy ? 1.4 : 1) * (b.debuffTurns > 0 ? 0.7 : 1);
+  const { dmg, crit } = damageCalc(b.enemy.atk, b.cat.def, atkMult, b.enemy.crit, rand);
+  b.cat.hp = Math.max(0, b.cat.hp - dmg);
+  events.push({ side: "enemy", dmg, crit, text: b.enemy.name + (heavy ? " 重擊" : " 攻擊") + "造成 " + dmg + " 傷害" + (crit ? "（暴擊！）" : "") });
+  if (b.debuffTurns > 0) b.debuffTurns--;
+  for (const k of Object.keys(b.cooldowns)) if (b.cooldowns[k] > 0) b.cooldowns[k]--;
+  b.round++;
+  if (b.cat.hp <= 0) { b.over = true; b.win = false; events.push({ side: "sys", text: "💫 邱子廷累了，先回家休息…" }); }
+  b.log.push(...events);
+  return events;
+}
+export function autoBattle(s, n, rand = Math.random) {
+  const b = createBattle(s, n, rand);
+  let guard = 0;
+  while (!b.over && guard++ < 100) {
+    let skill = "paw";
+    if (b.cat.hp < b.cat.maxHp * 0.4 && !(b.cooldowns.purr > 0)) skill = "purr";
+    else if (!(b.cooldowns.pounce > 0)) skill = "pounce";
+    else if (!(b.cooldowns.fluff > 0) && b.round === 1) skill = "fluff";
+    playerAction(b, skill, rand);
+  }
+  return b;
+}
+// ---- 獎勵／掉落／掃蕩 ----
+export const BAG_MAX = 60;
+export function levelRewardCans(s, n, firstClear) {
+  const base = Math.max(300 * Math.pow(2.0, levelInfo(n).chapter), productionRate(s) * 300);
+  return Math.round(base * (1 + n * 0.04) * (firstClear ? 3 : 1));
+}
+export function grantDrop(s, n, rand = Math.random, guaranteed = false) {
+  const r = ensureRpg(s), info = levelInfo(n);
+  const chance = guaranteed || info.boss ? 1 : 0.45;
+  if (rand() >= chance) return null;
+  const item = makeItem(info.chapter, rand);
+  const key = item.series + ":" + item.slot + ":" + item.rarity;
+  if (!r.seen.includes(key)) r.seen.push(key);
+  if (r.bag.length >= BAG_MAX) { // 背包滿自動分解
+    const stones = decomposeStones(item); r.stones += stones;
+    return { item, autoDecomposed: stones };
+  }
+  r.bag.push(item);
+  return { item };
+}
+export function settleBattle(s, b, rand = Math.random) {
+  const r = ensureRpg(s);
+  r.battles++;
+  if (!b.win) return { win: false };
+  const firstClear = b.level > r.cleared;
+  if (firstClear) r.cleared = b.level;
+  r.wins++;
+  const cans = levelRewardCans(s, b.level, firstClear);
+  earn(s, cans);
+  const stones = (levelInfo(b.level).boss ? 5 : 1 + Math.floor(rand() * 3)) + (firstClear ? 3 : 0);
+  r.stones += stones;
+  const drop = grantDrop(s, b.level, rand, firstClear);
+  return { win: true, firstClear, cans, stones, drop };
+}
+export function canChallenge(s, n) { return n >= 1 && n <= TOTAL_LEVELS && n <= ensureRpg(s).cleared + 1; }
+export function startBattle(s, n, now = Date.now()) {
+  const r = ensureRpg(s, now);
+  if (!canChallenge(s, n)) return null;
+  const cost = battleStaminaCost(n);
+  if (r.stamina < cost) return null;
+  r.stamina -= cost;
+  return createBattle(s, n);
+}
+export function sweepLevel(s, n, now = Date.now(), rand = Math.random) {
+  const r = ensureRpg(s, now);
+  if (n < 1 || n > r.cleared) return null; // 只能掃蕩已通關
+  const cost = battleStaminaCost(n);
+  if (r.stamina < cost) return null;
+  r.stamina -= cost; r.sweeps++;
+  const cans = Math.round(levelRewardCans(s, n, false) * 0.7);
+  earn(s, cans);
+  const stones = levelInfo(n).boss ? 4 : 1 + Math.floor(rand() * 2);
+  r.stones += stones;
+  const drop = rand() < 0.25 ? grantDrop(s, n, rand, true) : null;
+  return { cans, stones, drop };
+}
+export function collectionProgress(s) {
+  const r = ensureRpg(s);
+  return { seen: r.seen.length, total: SERIES.length * SLOTS.length * RARITIES.length };
 }

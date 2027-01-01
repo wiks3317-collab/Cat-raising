@@ -152,3 +152,83 @@ html,body{touch-action:manipulation}
 .guess-row{display:flex;gap:12px;justify-content:center;padding:12px 0}
 .guess-cup{font-size:56px;min-height:96px;flex:1;border-radius:var(--radius-card)}
 .guess-cup.guess-win{background:#fff3b0;border-color:#f59f00;box-shadow:0 0 20px rgba(255,212,59,.9)}
+
+/* v6 RPG 冒險 */
+.tabs{flex-wrap:wrap}
+.tab{flex:1 1 22%}
+.rpg-head{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.rpg-head>div{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-card);padding:10px;display:grid;gap:2px;text-align:center}
+.rpg-head small{color:var(--muted);font-size:12px}
+.rpg-stats{text-align:center;color:var(--muted);font-size:13px;font-weight:700}
+.rpg-note{color:var(--muted);font-size:13px;margin:2px 0}
+.rpg-h{margin:8px 0 0}
+.chapter-row{display:flex;gap:6px;flex-wrap:wrap}
+.chapter-row button{flex:1 1 30%;min-height:40px;font-weight:700;padding:6px 4px;font-size:14px}
+.chapter-row button.active{background:var(--accent);color:#fff;border-color:transparent}
+.level-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.level-btn{display:grid;place-items:center;gap:1px;padding:8px 2px;min-height:64px;font-weight:800;border-radius:var(--radius-card)}
+.level-btn .lv-icon{font-size:26px;line-height:1.1}
+.level-btn small{color:var(--muted);font-size:11px}
+.level-btn.active{border:2px solid var(--accent);box-shadow:0 0 0 2px var(--accent2)}
+.level-btn.boss{background:linear-gradient(160deg,var(--panel),var(--accent2))}
+.level-actions{display:grid;gap:6px}
+.level-actions .sweep{background:var(--panel);color:var(--text);border:1px solid var(--accent)}
+.rarity{border:1px solid;border-radius:999px;padding:0 7px;font-size:12px;font-weight:800}
+.gear-item.equipped{border:2px solid var(--accent)}
+.gear-actions{display:grid;gap:5px}
+.gear-actions .claim-btn{min-height:34px;padding:4px 12px;font-size:14px}
+.gear-actions .danger{background:var(--panel);color:var(--muted);border:1px solid var(--line)}
+.battle{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;background:linear-gradient(180deg,#ffeef4,#fff3d6);border-radius:var(--radius-card);padding:14px 10px;overflow:hidden}
+:root[data-mode="dark"] .battle{background:linear-gradient(180deg,#33253d,#3d2c40)}
+.fighter{position:relative;text-align:center;flex:1;transition:transform .18s}
+.fighter img{height:120px;max-width:38vw;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(90,50,30,.25))}
+.enemy-icon{font-size:84px;line-height:120px;filter:drop-shadow(0 6px 6px rgba(90,50,30,.25))}
+.fighter.attacking{transform:translateX(26px) scale(1.06)}
+.fighter.hit{animation:hitShake .35s}
+@keyframes hitShake{0%,100%{transform:none}25%{transform:translateX(-7px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+.vs{font-weight:900;color:var(--accent);text-align:center;padding-bottom:34px}
+.vs small{color:var(--muted)}
+.hp-bar{height:12px;background:var(--line);border-radius:999px;overflow:hidden;margin:6px 0 3px}
+.hp-bar>div{height:100%;background:linear-gradient(90deg,#69db7c,#2f9e44);border-radius:999px;transition:width .4s}
+.hp-bar.enemy>div{background:linear-gradient(90deg,#ffa94d,#e03131)}
+.dmg-num{position:absolute;top:8px;left:50%;transform:translateX(-50%);font-weight:900;font-size:22px;color:#e03131;text-shadow:0 1px 0 #fff;animation:dmgFloat .75s ease-out forwards;pointer-events:none;white-space:nowrap}
+.dmg-num.heal{color:#2f9e44}
+@keyframes dmgFloat{to{transform:translate(-50%,-42px);opacity:0}}
+.skill-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.skill-btn{font-weight:800;padding:10px 6px;display:grid;gap:2px}
+.skill-btn small{color:var(--muted);font-weight:400;font-size:12px}
+.skill-btn:not(:disabled){background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;border-color:transparent}
+.skill-btn:not(:disabled) small{color:#fff;opacity:.9}
+.battle-log{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-card);padding:10px 12px;font-size:14px;display:grid;gap:4px;min-height:74px}
+
+/* v6 數字版面穩定：縮寫＋等寬數字＋固定高度，數字增長不抽動 */
+body{font-variant-numeric:tabular-nums}
+.resources{grid-template-columns:1.4fr 1fr 1fr}
+.res{height:80px;overflow:hidden}
+.res span,.res strong,.res small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.res strong{font-size:clamp(16px,5vw,20px);line-height:1.25}
+.stage-line strong,.stage-line span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-line span{text-align:right;min-width:0}
+.stage-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fac .finfo{min-width:0}
+.fac .fname,.fac .fdesc,.fac .frate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.buy-btn{width:112px;min-width:112px;flex:none}
+.buy-btn small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.float-num{white-space:nowrap}
+.rpg-head>div{height:76px;overflow:hidden}
+.rpg-head strong,.rpg-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpg-stats{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .tinfo{min-width:0}
+.task .tinfo>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{grid-template-columns:minmax(0,1fr)}
+.panel>*{min-width:0;max-width:100%}
+.buy-mode button{min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.buy-mode span{flex:none}
+.chapter-row button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpg-head{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fac{min-width:0}
+.gear-actions{flex:none}
+.level-detail .level-actions{flex:none}
+.rpg-head strong{font-size:15px}
+.rpg-head small{font-size:11px}
+.rpg-stats{white-space:normal;line-height:1.5;min-height:40px;display:grid;place-items:center}

@@ -235,3 +235,189 @@ test("圖鑑與階段永久加成", () => {
   const s2 = G.newState(0); s2.facilities = { box: 10 }; s2.totalEarned = 800000000;
   assert.ok(G.productionRate(s2) > r0 * 1.14);
 });
+
+const seeded = seed => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+function gearedState(stageIdx, chapter, gearLv, seed = 42) {
+  const s = G.newState(0); s.totalEarned = G.STAGES[stageIdx].need; G.ensureRpg(s, 0);
+  const rand = seeded(seed);
+  for (const slot of G.SLOTS) {
+    let it; do { it = G.makeItem(chapter, rand); } while (it.slot !== slot.id);
+    it.lv = gearLv; s.rpg.bag.push(it); s.rpg.equipped[slot.id] = it.id;
+  }
+  return s;
+}
+test("RPG 關卡：5章x10關、Boss、解鎖順序", () => {
+  assert.equal(G.CHAPTERS.length, 5);
+  assert.equal(G.TOTAL_LEVELS, 50);
+  assert.equal(G.levelInfo(10).boss, true);
+  assert.equal(G.levelInfo(50).name, "傳說獸醫");
+  const s = G.newState(0); G.ensureRpg(s, 0);
+  assert.equal(G.canChallenge(s, 1), true);
+  assert.equal(G.canChallenge(s, 2), false);
+  s.rpg.cleared = 9;
+  assert.equal(G.canChallenge(s, 10), true);
+  assert.equal(G.canChallenge(s, 11), false);
+  assert.ok(!JSON.stringify(G.CHAPTERS).includes("\u{1F431}"));
+});
+test("RPG 戰鬥：技能冷卻、治療、威嚇、勝負", () => {
+  const s = gearedState(4, 1, 5);
+  const b = G.createBattle(s, 11, seeded(7));
+  const hp0 = b.enemy.hp;
+  const ev = G.playerAction(b, "pounce", seeded(8));
+  assert.ok(ev.some(e => e.side === "cat" && e.dmg > 0));
+  assert.ok(b.enemy.hp < hp0 || b.over);
+  if (!b.over) {
+    const before = b.enemy.hp;
+    G.playerAction(b, "pounce", seeded(9)); // 冷卻中不應施放（回傳空或不扣血）
+    assert.equal(b.enemy.hp, before);
+  }
+  const b2 = G.createBattle(s, 11, seeded(11));
+  b2.cat.hp = Math.floor(b2.cat.maxHp * 0.3);
+  const ev2 = G.playerAction(b2, "purr", seeded(12));
+  assert.ok(ev2.some(e => e.heal > 0));
+  assert.equal(G.SKILLS.length, 4);
+  // 自動戰鬥能分勝負
+  const b3 = G.autoBattle(s, 11, seeded(13));
+  assert.equal(b3.over, true);
+});
+test("RPG 裝備：掉落稀有度、裝備卸下、分解、圖鑑", () => {
+  const s = G.newState(0); G.ensureRpg(s, 0);
+  const drop = G.grantDrop(s, 10, seeded(3), true); // Boss必掉
+  assert.ok(drop.item);
+  assert.equal(s.rpg.bag.length, 1);
+  assert.equal(G.equipItem(s, drop.item.id), true);
+  assert.equal(G.equippedItems(s).length, 1);
+  assert.ok(G.totalPower(s) > 0);
+  assert.equal(G.unequipItem(s, drop.item.slot), true);
+  const stones = G.decomposeItem(s, drop.item.id);
+  assert.ok(stones >= 1 && s.rpg.stones === stones && s.rpg.bag.length === 0);
+  assert.ok(G.collectionProgress(s).seen >= 1);
+  // 後期章節傳說機率較高（統計）
+  let legend1 = 0, legend5 = 0;
+  for (let i = 0; i < 2000; i++) { if (G.rollRarity(0, seeded(i + 1)) === 3) legend1++; if (G.rollRarity(4, seeded(i + 1)) === 3) legend5++; }
+  assert.equal(legend1, 0); assert.ok(legend5 > 100);
+});
+test("RPG 強化：100%成功、+15上限、屬性成長", () => {
+  const s = G.newState(0); G.ensureRpg(s, 0); s.cans = 1e12; s.rpg.stones = 10000;
+  const item = G.makeItem(2, seeded(5)); s.rpg.bag.push(item);
+  const p0 = G.itemPower(item);
+  for (let i = 0; i < 15; i++) assert.equal(G.enhanceItem(s, item.id), true, "lv" + i);
+  assert.equal(item.lv, 15);
+  assert.equal(G.enhanceItem(s, item.id), false); // 滿級
+  assert.ok(G.itemPower(item) > p0 * 1.8, "強化後戰力有感成長");
+  const s2 = G.newState(0); G.ensureRpg(s2, 0);
+  const it2 = G.makeItem(0, seeded(6)); s2.rpg.bag.push(it2);
+  assert.equal(G.enhanceItem(s2, it2.id), false); // 材料不足
+});
+test("RPG 套裝效果與產量加成", () => {
+  const s = G.newState(0); s.totalEarned = 50000; G.ensureRpg(s, 0);
+  const rand = seeded(21);
+  for (const slot of G.SLOTS) {
+    let it; do { it = G.makeItem(2, rand); } while (it.slot !== slot.id);
+    it.series = "sun"; s.rpg.bag.push(it); s.rpg.equipped[slot.id] = it.id;
+  }
+  const set = G.setBonus(s);
+  assert.ok(set.atkPct >= 0.2 && set.crit >= 10);
+  assert.ok(set.labels.some(l => l.includes("陽光套裝4件")));
+  s.facilities = { tower: 10 };
+  assert.ok(G.equipProductionBonus(s) > 1);
+  assert.ok(G.equipProductionBonus(s) <= 1.5);
+});
+test("RPG 體力、掃蕩、結算獎勵", () => {
+  const s = gearedState(2, 0, 3); s.rpg.cleared = 5; s.rpg.stamina = 30;
+  const cans0 = s.cans;
+  const res = G.sweepLevel(s, 5, 0, seeded(31));
+  assert.ok(res && res.cans > 0 && s.cans > cans0);
+  assert.equal(G.sweepLevel(s, 6, 0, seeded(32)), null); // 未通關不能掃
+  s.rpg.stamina = 0;
+  assert.equal(G.startBattle(s, 6, 0), null); // 體力不足
+  assert.equal(G.sweepLevel(s, 5, 0, seeded(33)), null);
+  // 體力回復
+  s.rpg.staminaAt = 0;
+  G.regenStamina(s, G.STAMINA_REGEN_MS * 4);
+  assert.equal(s.rpg.stamina, 4);
+  // 愛心補體力
+  s.hearts = 25;
+  assert.equal(G.refillStamina(s, G.STAMINA_REGEN_MS * 4), true);
+  assert.equal(s.rpg.stamina, G.staminaMax(s));
+  // 結算
+  const b = G.autoBattle(s, 6, seeded(34));
+  const settled = G.settleBattle(s, b, seeded(35));
+  assert.equal(settled.win, b.win);
+  if (b.win) assert.ok(settled.cans > 0 && settled.stones > 0);
+});
+test("RPG 存檔相容：舊存檔自動補 rpg、往返保留", () => {
+  const old = { cans: 999, totalEarned: 50000, facilities: { box: 5 }, stats: { clicks: 3 } };
+  const s = Object.assign(G.newState(0), JSON.parse(JSON.stringify(old)));
+  G.ensureRpg(s, 0);
+  assert.ok(s.rpg && s.rpg.stamina > 0 && Array.isArray(s.rpg.bag));
+  const drop = G.grantDrop(s, 10, seeded(41), true);
+  G.equipItem(s, drop.item.id);
+  const back = Object.assign(G.newState(0), JSON.parse(JSON.stringify(s)));
+  G.ensureRpg(back, 0);
+  assert.equal(back.rpg.bag.length, 1);
+  assert.equal(G.equippedItems(back).length, 1);
+  const fresh = G.newState(0);
+  assert.equal(fresh.rpg, null); // 重置清除（newState 後 ensure 重新建立）
+  G.ensureRpg(fresh, 0); assert.equal(fresh.rpg.cleared, 0);
+});
+test("RPG 數值曲線：對應階段+適當裝備可推Boss，回合合理", () => {
+  for (const lv of [10, 20, 30, 40, 50]) {
+    const ch = G.levelInfo(lv).chapter, stage = G.recommendedStage(lv);
+    const s = gearedState(stage, ch, 5, 42 + lv);
+    let wins = 0, rounds = 0; const N = 50;
+    for (let i = 0; i < N; i++) { const b = G.autoBattle(s, lv, seeded(i * 7 + lv)); if (b.win) wins++; rounds += b.round; }
+    console.log(`Boss關${lv} 階段${G.STAGES[stage].name} 勝率${wins / N} 平均回合${(rounds / N).toFixed(1)}`);
+    assert.ok(wins / N >= 0.8, `關${lv}勝率過低`);
+    assert.ok(rounds / N <= 20, `關${lv}回合過長`);
+  }
+  // 一般關卡無裝備也能打（難度友善）
+  for (const lv of [1, 5, 15, 25]) {
+    const s = G.newState(0); s.totalEarned = G.STAGES[G.recommendedStage(lv)].need; G.ensureRpg(s, 0);
+    let wins = 0; const N = 50;
+    for (let i = 0; i < N; i++) if (G.autoBattle(s, lv, seeded(i * 3 + lv)).win) wins++;
+    assert.ok(wins / N >= 0.7, `關${lv}無裝備勝率${wins / N}`);
+  }
+});
+test("RPG 進度模擬：養成推進＋每日冒險可通50關", () => {
+  // 模擬：階段隨天數推進（約14天通關養成），每天打滿體力、裝備掉落自動穿最好、強化石優先強化武器
+  const s = G.newState(0); G.ensureRpg(s, 0); s.cans = 1e6;
+  const rand = seeded(99);
+  let clearDay = null;
+  for (let day = 1; day <= 30 && !clearDay; day++) {
+    const stage = Math.min(11, Math.floor((day - 1) * 12 / 16)); // 約16天到大亨
+    s.totalEarned = Math.max(s.totalEarned, G.STAGES[stage].need);
+    s.cans += 1e7 * Math.pow(2.2, stage);
+    s.rpg.stamina = G.staminaMax(s);
+    let guard = 0;
+    while (guard++ < 40) {
+      const next = Math.min(G.TOTAL_LEVELS, s.rpg.cleared + 1);
+      const cost = G.battleStaminaCost(next);
+      if (s.rpg.stamina < cost) break;
+      const b = G.startBattle(s, next, day * 86400000);
+      if (!b) break;
+      let g2 = 0;
+      while (!b.over && g2++ < 100) {
+        let skill = "paw";
+        if (b.cat.hp < b.cat.maxHp * 0.4 && !(b.cooldowns.purr > 0)) skill = "purr";
+        else if (!(b.cooldowns.pounce > 0)) skill = "pounce";
+        else if (!(b.cooldowns.fluff > 0) && b.round === 1) skill = "fluff";
+        G.playerAction(b, skill, rand);
+      }
+      const res = G.settleBattle(s, b, rand);
+      // 自動穿戰力最高的裝備、分解多餘、強化已裝備
+      for (const slot of G.SLOTS) {
+        const cands = s.rpg.bag.filter(i => i.slot === slot.id).sort((a, b2) => G.itemPower(b2) - G.itemPower(a));
+        if (cands[0]) G.equipItem(s, cands[0].id);
+      }
+      for (const item of [...s.rpg.bag]) {
+        if (s.rpg.equipped[item.slot] !== item.id && item.rarity < 2) G.decomposeItem(s, item.id);
+      }
+      for (const item of G.equippedItems(s)) { let g3 = 0; while (G.enhanceItem(s, item.id) && g3++ < 15) {} }
+      if (!res.win) break; // 卡關等明天養成
+      if (s.rpg.cleared >= G.TOTAL_LEVELS) { clearDay = day; break; }
+    }
+    console.log(`第${day}天 階段${G.STAGES[stage].name} 通關進度${s.rpg.cleared}/50 戰力${G.totalPower(s)}`);
+  }
+  assert.ok(clearDay && clearDay <= 21, "clearDay=" + clearDay);
+});
