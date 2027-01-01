@@ -123,3 +123,8 @@ html,body{touch-action:manipulation}
 
 .title{display:flex;align-items:center;gap:8px}.title-cat{width:34px;height:34px;border-radius:10px;object-fit:cover}
 .click-upgrade{border:2px solid var(--accent,#f59e0b)}
+
+.buy-mode{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-card);padding:8px 12px}
+.buy-mode span{font-weight:700;font-size:14px;margin-right:auto}
+.buy-mode button{min-height:38px;min-width:52px;padding:6px 10px;font-weight:800}
+.buy-mode button.active{background:var(--accent);color:#fff;border-color:transparent}

@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=3";
+import * as G from "./game-core.js?v=4";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -9,6 +9,16 @@ const MEOWS = ["喵～", "喵嗚！", "呼嚕呼嚕…", "罐罐呢？", "摸我
 const STYLES = [["cute", "可愛"], ["tech", "科技"], ["literary", "文青"], ["industrial", "工業"], ["minimal", "極簡"], ["retro", "復古"]];
 const SCENE_POS = { box: [12, 6, 54], bowl: [30, 2, 44], wand: [72, 8, 48], scratcher: [88, 4, 52], tower: [10, 26, 76], feeder: [86, 24, 56], stream: [70, 40, 60], desk: [24, 42, 64] };
 let lastStage = G.stageOf(s), eventTimer = null;
+let buyMode = ["1", "10", "100", "max"].includes(localStorage.getItem("cat-raising-buy-mode")) ? localStorage.getItem("cat-raising-buy-mode") : "1";
+// 依目前模式算這張卡要升幾級與總成本；MAX 買不起時顯示 1 級成本並反灰
+function bulkPlan(maxAffordable, costOf) {
+  if (buyMode === "max") {
+    const n = maxAffordable();
+    return n > 0 ? { n, cost: costOf(n), afford: true } : { n: 1, cost: costOf(1), afford: false };
+  }
+  const n = parseInt(buyMode, 10), cost = costOf(n);
+  return { n, cost, afford: Number.isFinite(cost) && s.cans >= cost };
+}
 
 function save() { s.lastSeen = Date.now(); localStorage.setItem(KEY, JSON.stringify(s)); }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 2600); }
@@ -39,7 +49,7 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  const catImg = $("catImg"), src = "stage-" + (st + 1) + ".png?v=3";
+  const catImg = $("catImg"), src = "stage-" + (st + 1) + ".png?v=4";
   if (!catImg.src.endsWith(src)) catImg.src = src;
   catImg.style.height = [148, 178, 196, 192, 186, 202][st] + "px";
   $("streamBtn").hidden = st < 3;
@@ -55,26 +65,31 @@ function render() {
   $("playBtn").disabled = now - (s.cooldowns.play || 0) < 30000;
 }
 function renderFacilities(st) {
-  const cl = s.clickLevel || 0, ccost = G.clickCost(s);
+  const cl = s.clickLevel || 0;
+  const toggle = `<div class="buy-mode" role="group" aria-label="升級數量"><span>升級數量</span>` +
+    [["1", "x1"], ["10", "x10"], ["100", "x100"], ["max", "MAX"]].map(([v, label]) =>
+      `<button data-buymode="${v}" class="${buyMode === v ? "active" : ""}" aria-pressed="${buyMode === v}">${label}</button>`).join("") + `</div>`;
+  const cp = bulkPlan(() => G.clickMaxAffordable(s), n => G.clickBulkCost(s, n));
   const clickCard = `<div class="fac click-upgrade">
       <div class="fic">👆</div>
       <div class="finfo"><div class="fname">點擊力量 ${cl ? "Lv" + cl : ""}</div>
       <div class="fdesc">點邱子廷的收益升級，後期自動跟隨總產量加成</div>
-      <div class="frate">每點 🥫 ${G.fmt(G.clickValue(s))} → ${G.fmt(G.clickValue(s, cl + 1))}</div>
+      <div class="frate">每點 🥫 ${G.fmt(G.clickValue(s))} → ${G.fmt(G.clickValue(s, cl + cp.n))}（+${cp.n} 級）</div>
       </div>
-      <button class="buy-btn" data-buyclick="1" ${s.cans < ccost ? "disabled" : ""}>升級<small>🥫 ${G.fmt(ccost)}</small></button>
+      <button class="buy-btn" data-buyclick="1" ${cp.afford ? "" : "disabled"}>升級 x${cp.n}<small>🥫 ${G.fmt(cp.cost)}</small></button>
     </div>`;
-  $("tab-facilities").innerHTML = clickCard + G.FACILITIES.map(f => {
+  $("tab-facilities").innerHTML = toggle + clickCard + G.FACILITIES.map(f => {
     const owned = s.facilities[f.id] || 0, locked = st < f.stage;
-    const cost = G.facilityCost(f, owned);
-    const rate = G.facilityRate(f, owned), nextRate = G.facilityRate(f, owned + 1);
+    const plan = bulkPlan(() => G.facilityMaxAffordable(f, owned, s.cans), n => G.facilityBulkCost(f, owned, n));
+    const rate = G.facilityRate(f, owned), nextRate = G.facilityRate(f, owned + plan.n);
+    const milestone = Math.floor((owned + plan.n) / 10) > Math.floor(owned / 10);
     return `<div class="fac ${locked ? "locked" : ""}">
       <div class="fic">${locked ? "🔒" : f.icon}</div>
       <div class="finfo"><div class="fname">${f.name} ${owned ? "Lv" + owned : ""}</div>
       <div class="fdesc">${locked ? "成長到「" + G.STAGES[f.stage].name + "」解鎖" : f.desc}</div>
-      ${owned ? `<div class="frate">產量 ${G.fmt(rate * 3600)}/時 → ${G.fmt(nextRate * 3600)}/時${(owned + 1) % 10 === 0 ? "（里程碑 ×2！）" : ""}</div>` : `<div class="frate">產量 ${G.fmt(nextRate * 3600)}/時</div>`}
+      <div class="frate">產量 ${G.fmt(rate * 3600)}/時 → ${G.fmt(nextRate * 3600)}/時（+${plan.n} 級）${milestone ? "（里程碑 ×2！）" : ""}</div>
       </div>
-      <button class="buy-btn" data-buy="${f.id}" ${locked || s.cans < cost ? "disabled" : ""}>${owned ? "升級" : "購買"}<small>🥫 ${G.fmt(cost)}</small></button>
+      <button class="buy-btn" data-buy="${f.id}" ${locked || !plan.afford ? "disabled" : ""}>${owned ? "升級" : "購買"} x${plan.n}<small>🥫 ${G.fmt(plan.cost)}</small></button>
     </div>`;
   }).join("");
 }
@@ -103,7 +118,7 @@ function renderCollection() {
   $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・通關條件：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=3" alt="">` : (got ? c.icon : "❓");
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=4" alt="">` : (got ? c.icon : "❓");
     return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
 }
@@ -145,10 +160,22 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
 }));
 // delegated buttons
 document.addEventListener("click", e => {
+  const modeBtn = e.target.closest("[data-buymode]");
+  if (modeBtn) { buyMode = modeBtn.dataset.buymode; localStorage.setItem("cat-raising-buy-mode", buyMode); render(); return; }
   const buyClick = e.target.closest("[data-buyclick]");
-  if (buyClick && G.buyClick(s)) { toast("點擊力量升級！每點 🥫" + G.fmt(G.clickValue(s))); afterChange(); return; }
+  if (buyClick) {
+    const plan = bulkPlan(() => G.clickMaxAffordable(s), n => G.clickBulkCost(s, n));
+    if (plan.afford && G.buyClickBulk(s, plan.n)) { toast("點擊力量 +" + plan.n + " 級！每點 🥫" + G.fmt(G.clickValue(s))); afterChange(); }
+    return;
+  }
   const buy = e.target.closest("[data-buy]");
-  if (buy && G.buy(s, buy.dataset.buy)) { toast("升級成功！"); afterChange(); return; }
+  if (buy) {
+    const f = G.FACILITIES.find(x => x.id === buy.dataset.buy);
+    const owned = s.facilities[f.id] || 0;
+    const plan = bulkPlan(() => G.facilityMaxAffordable(f, owned, s.cans), n => G.facilityBulkCost(f, owned, n));
+    if (plan.afford && G.buyBulk(s, f.id, plan.n)) { toast(f.name + " +" + plan.n + " 級，Lv" + s.facilities[f.id] + "！"); afterChange(); }
+    return;
+  }
   const claim = e.target.closest("[data-claim]");
   if (claim && G.claimDaily(s, claim.dataset.claim)) { toast("任務獎勵領取成功 🎁"); afterChange(); return; }
   const start = e.target.closest("[data-startjob]");

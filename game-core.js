@@ -63,6 +63,28 @@ export function stageOf(s) {
   return idx;
 }
 export function facilityCost(f, owned) { return Math.ceil(f.baseCost * Math.pow(COST_GROWTH, owned)); }
+// 批量升級：成本為等比級數（每級成本各自 ceil 後加總，與逐級購買完全一致）
+export const BULK_MAX = 1000;
+export function facilityBulkCost(f, owned, n) {
+  if (!Number.isInteger(n) || n <= 0) return 0;
+  // 等比級數公式估算量級，溢位直接回 Infinity
+  const first = f.baseCost * Math.pow(COST_GROWTH, owned);
+  const est = first * (Math.pow(COST_GROWTH, n) - 1) / (COST_GROWTH - 1);
+  if (!Number.isFinite(est)) return Infinity;
+  let total = 0;
+  for (let i = 0; i < n; i++) { total += facilityCost(f, owned + i); if (!Number.isFinite(total)) return Infinity; }
+  return total;
+}
+export function facilityMaxAffordable(f, owned, cans) {
+  if (!(cans >= facilityCost(f, owned))) return 0;
+  // 等比級數反解估計級數，再以精確成本上下修正
+  const first = f.baseCost * Math.pow(COST_GROWTH, owned);
+  let n = Math.floor(Math.log(1 + cans * (COST_GROWTH - 1) / first) / Math.log(COST_GROWTH));
+  n = Math.max(1, Math.min(BULK_MAX, n));
+  while (n < BULK_MAX && facilityBulkCost(f, owned, n + 1) <= cans) n++;
+  while (n > 0 && facilityBulkCost(f, owned, n) > cans) n--;
+  return n;
+}
 export function facilityRate(f, owned) {
   if (!owned) return 0;
   const milestone = Math.pow(2, Math.floor(owned / 10));
@@ -78,18 +100,38 @@ export function ratePerSec(s) {
   return r * moodFactor(s);
 }
 export const CLICK_BASE_COST = 50, CLICK_COST_GROWTH = 1.75;
-export function clickCost(s) { const lv = s.clickLevel || 0; return Math.ceil(CLICK_BASE_COST * Math.pow(CLICK_COST_GROWTH, lv) + ratePerSec(s) * 30 * Math.pow(1.3, lv)); }
+export function clickCostAt(s, lv) { return Math.ceil(CLICK_BASE_COST * Math.pow(CLICK_COST_GROWTH, lv) + ratePerSec(s) * 30 * Math.pow(1.3, lv)); }
+export function clickCost(s) { return clickCostAt(s, s.clickLevel || 0); }
+// 點擊批量成本逐級累加（產量連動項以購買當下產量為準，逐級買結果相同）
+export function clickBulkCost(s, n) {
+  if (!Number.isInteger(n) || n <= 0) return 0;
+  const lv = s.clickLevel || 0;
+  let total = 0;
+  for (let i = 0; i < n; i++) { total += clickCostAt(s, lv + i); if (!Number.isFinite(total)) return Infinity; }
+  return total;
+}
+export function clickMaxAffordable(s) {
+  let n = 0, total = 0;
+  while (n < BULK_MAX) {
+    const c = clickCostAt(s, (s.clickLevel || 0) + n);
+    if (!Number.isFinite(c) || total + c > s.cans) break;
+    total += c; n++;
+  }
+  return n;
+}
 // 點擊收益 = (階段基礎 × 2^點擊等級 + 每秒產量 × (2 + 等級) 秒) × 心情係數
 // 前期靠基礎翻倍，後期自動跟隨產量（至少約2秒產量），升級每級多約1秒產量，不會變無用。
 export function clickValue(s, level = s.clickLevel || 0) {
   return (STAGES[stageOf(s)].click * Math.pow(2, level) + ratePerSec(s) * (2 + level)) * moodFactor(s);
 }
-export function buyClick(s) {
-  const cost = clickCost(s);
-  if (s.cans < cost) return false;
-  s.cans -= cost; s.clickLevel = (s.clickLevel || 0) + 1; s.stats.buys++;
+export function buyClickBulk(s, n) {
+  if (!Number.isInteger(n) || n <= 0) return false;
+  const cost = clickBulkCost(s, n);
+  if (!Number.isFinite(cost) || s.cans < cost) return false;
+  s.cans -= cost; s.clickLevel = (s.clickLevel || 0) + n; s.stats.buys += n;
   return true;
 }
+export function buyClick(s) { return buyClickBulk(s, 1); }
 export function earn(s, amount) { s.cans += amount; s.totalEarned += amount; }
 export function tick(s, seconds) {
   const gain = ratePerSec(s) * seconds;
@@ -106,15 +148,16 @@ export function offlineGain(s, now = Date.now()) {
   if (sec < 60) return 0;
   return tick(s, sec);
 }
-export function buy(s, id) {
+export function buyBulk(s, id, n) {
   const f = FACILITIES.find(x => x.id === id);
-  if (!f || stageOf(s) < f.stage) return false;
+  if (!f || stageOf(s) < f.stage || !Number.isInteger(n) || n <= 0) return false;
   const owned = s.facilities[id] || 0;
-  const cost = facilityCost(f, owned);
-  if (s.cans < cost) return false;
-  s.cans -= cost; s.facilities[id] = owned + 1; s.stats.buys++;
+  const cost = facilityBulkCost(f, owned, n);
+  if (!Number.isFinite(cost) || s.cans < cost) return false;
+  s.cans -= cost; s.facilities[id] = owned + n; s.stats.buys += n;
   return true;
 }
+export function buy(s, id) { return buyBulk(s, id, 1); }
 export function interact(s, kind, now = Date.now()) {
   const cd = { feed: 20000, pet: 10000, play: 30000 }[kind];
   if (now - (s.cooldowns[kind] || 0) < cd) return null;
