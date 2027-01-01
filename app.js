@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=1";
+import * as G from "./game-core.js?v=2";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -39,9 +39,9 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  $("catEmoji").textContent = ["🐱", "🐱", "🐈", "🐈", "🐈", "👑"][st];
-  $("catAccessory").textContent = ["", "🎀", "🧣", "🕶️", "👔", "🏆"][st];
-  $("catBtn").style.fontSize = [72, 84, 96, 96, 96, 104][st] + "px";
+  const catImg = $("catImg"), src = "stage-" + (st + 1) + ".png?v=2";
+  if (!catImg.src.endsWith(src)) catImg.src = src;
+  catImg.style.height = [148, 178, 196, 192, 186, 202][st] + "px";
   $("streamBtn").hidden = st < 3;
   // scene items
   $("sceneItems").innerHTML = G.FACILITIES.filter(f => (s.facilities[f.id] || 0) > 0).map(f => {
@@ -89,16 +89,18 @@ function renderTasks(st) {
   } else html += "<p style='color:var(--muted)'>成長到「秘書貓」後解鎖委託任務。</p>";
   $("tab-tasks").innerHTML = html;
 }
+const COL_IMG = { sleep: 1, teen2: 2, adult2: 3, star2: 4, sec2: 5, tycoon2: 6 };
 function renderCollection() {
   $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・通關條件：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${got ? c.icon : "❓"}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=2" alt="">` : (got ? c.icon : "❓");
+    return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
 }
 function afterChange() {
   const got = G.checkCollection(s);
-  got.forEach(c => toast("📖 圖鑑解鎖：" + c.icon + " " + c.name));
+  got.forEach(c => toast("📖 圖鑑解鎖：" + c.name));
   const st = G.stageOf(s);
   if (st > lastStage) {
     lastStage = st;

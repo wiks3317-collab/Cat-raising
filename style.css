@@ -51,11 +51,11 @@ main{max-width:640px;margin:0 auto;padding:12px 14px}
 #sceneItems{position:absolute;inset:auto 0 0 0;height:62%}
 .scene-item{position:absolute;transform:translate(-50%,0);text-align:center;filter:drop-shadow(0 3px 3px rgba(0,0,0,.15))}
 .scene-item .lvl{position:absolute;top:-8px;right:-14px;background:var(--accent);color:#fff;font-size:11px;border-radius:999px;padding:1px 6px}
-.cat{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:none;border:0;min-height:0;padding:0;font-size:96px;line-height:1;z-index:5;animation:bob 2.4s ease-in-out infinite}
+.cat{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);background:none;border:0;min-height:0;padding:0;line-height:1;z-index:5;animation:bob 2.4s ease-in-out infinite}
+#catImg{display:block;width:auto;max-width:72vw;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 6px 6px rgba(90,50,30,.25))}
 .cat:active{transform:translateX(-50%) scale(.94)}
-#catAccessory{position:absolute;top:6px;right:-6px;font-size:34px}
 @keyframes bob{0%,100%{margin-bottom:0}50%{margin-bottom:8px}}
-.bubble{position:absolute;left:50%;bottom:calc(12% + 112px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font-size:15px;z-index:6;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.bubble{position:absolute;left:50%;bottom:calc(6% + 208px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font-size:15px;z-index:6;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.12)}
 #floatLayer{position:absolute;inset:0;pointer-events:none;z-index:7}
 .float-num{position:absolute;font-weight:800;color:var(--accent);animation:floatUp 1s ease-out forwards;text-shadow:0 1px 0 #fff}
 @keyframes floatUp{to{transform:translateY(-56px);opacity:0}}
@@ -88,10 +88,12 @@ main{max-width:640px;margin:0 auto;padding:12px 14px}
 .claim-btn:not(:disabled){background:var(--accent);color:#fff;border-color:transparent}
 .col-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .col-item{text-align:center}
-.col-item .cic{font-size:40px}
+.col-item .cic{font-size:40px;height:72px;display:grid;place-items:center}
+.col-item .cic img{height:72px;max-width:100%;object-fit:contain}
 .col-item .cname{font-weight:700;font-size:14px}
 .col-item .chint{color:var(--muted);font-size:12px}
 .col-item.locked .cic{filter:grayscale(1);opacity:.35}
+.col-item.locked .cic img{filter:grayscale(1)}
 .modal{position:fixed;inset:0;z-index:100}
 .modal-backdrop{position:absolute;inset:0;background:rgba(20,10,16,.55)}
 .modal-panel{position:absolute;inset:auto 0 0 0;max-height:calc(100dvh - env(safe-area-inset-top));overflow:auto;background:var(--panel);border-radius:24px 24px 0 0;padding:0 16px calc(20px + env(safe-area-inset-bottom))}
@@ -106,7 +108,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:v
 .pwa-reload-btn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:48px;height:48px;min-height:48px;border-radius:14px;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 #splash{position:fixed;inset:0;z-index:999;background:#fff5f7;display:grid;place-items:center;align-content:center;gap:10px;transition:opacity .3s}
 #splash.done{opacity:0;pointer-events:none}
-.splash-cat{font-size:84px;animation:splashPop 1.15s ease both}
+.splash-cat{height:190px;max-width:78vw;object-fit:contain;animation:splashPop 1.15s ease both}
 .splash-name{font-weight:800;font-size:22px;color:#3d2c35;animation:splashUp 1.15s ease both}
 .splash-ring{position:absolute;width:170px;height:170px;border:4px solid #ec6aa0;border-radius:50%;animation:splashRing 1.15s ease both}
 @keyframes splashPop{0%{transform:scale(.55) rotate(-6deg)}55%{transform:scale(1.12) rotate(2deg)}100%{transform:scale(1)}}
@@ -117,3 +119,6 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:v
 .stream-heart{position:absolute;font-size:38px;background:none;border:0;min-height:0;padding:4px;animation:heartFloat 2.6s linear forwards}
 @keyframes heartFloat{from{transform:translateY(320px)}to{transform:translateY(-60px)}}
 @media(min-width:700px){.modal-panel{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(520px,92vw);border-radius:24px;max-height:88dvh}.scene{height:340px}}
+html,body{touch-action:manipulation}
+
+.title{display:flex;align-items:center;gap:8px}.title-cat{width:34px;height:34px;border-radius:10px;object-fit:cover}
