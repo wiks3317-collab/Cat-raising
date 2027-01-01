@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=6";
+import * as G from "./game-core.js?v=7";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -50,7 +50,7 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=6";
+  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=7";
   if (!catImg.src.endsWith(src)) catImg.src = src;
   catImg.style.height = [148, 160, 178, 186, 196, 196, 192, 192, 186, 190, 198, 202][st] + "px";
   const acc = $("catAccessory");
@@ -143,7 +143,7 @@ function renderCollection() {
   $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・每項永久產量 +1%（目前 +${s.collection.length}%）・通關：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=6" alt="">` : (got ? c.icon : "❓");
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=7" alt="">` : (got ? c.icon : "❓");
     return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
 }
@@ -418,7 +418,7 @@ if (offline > 0) {
 }
 afterChange();
 
-// ============ RPG 冒險 UI v6 ============
+// ============ RPG 冒險 UI v7 ============
 let rpgView = "map"; // map | gear
 let selChapter = Math.min(4, Math.floor(G.ensureRpg(s, Date.now()).cleared / 10));
 let selLevel = Math.min(G.TOTAL_LEVELS, G.ensureRpg(s, Date.now()).cleared + 1);
@@ -511,7 +511,7 @@ function battleHtml() {
   const pct = (v, m) => Math.max(0, Math.min(100, v / m * 100));
   return `<div class="battle">
     <div class="fighter" id="fighterCat">
-      <img src="stage-${stage.img}.png?v=6" alt="邱子廷">
+      <img src="stage-${stage.img}.png?v=7" alt="邱子廷">
       <div class="fname">邱子廷（${stage.name}）</div>
       <div class="hp-bar"><div style="width:${pct(b.cat.hp, b.cat.maxHp)}%"></div></div>
       <small>❤️ ${b.cat.hp}/${b.cat.maxHp}</small>

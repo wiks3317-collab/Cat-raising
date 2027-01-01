@@ -15,4 +15,4 @@ if (standalone) {
   btn.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v5h-5"/></svg>';
   btn.addEventListener("click", () => location.reload());
 }
-import("./app.js?v=6");
+import("./app.js?v=7");
