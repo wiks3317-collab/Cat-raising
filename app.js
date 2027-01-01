@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=4";
+import * as G from "./game-core.js?v=5";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -49,10 +49,34 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  const catImg = $("catImg"), src = "stage-" + (st + 1) + ".png?v=4";
+  const catImg = $("catImg"), src = "stage-" + stage.img + ".png?v=5";
   if (!catImg.src.endsWith(src)) catImg.src = src;
-  catImg.style.height = [148, 178, 196, 192, 186, 202][st] + "px";
-  $("streamBtn").hidden = st < 3;
+  catImg.style.height = [148, 160, 178, 186, 196, 196, 192, 192, 186, 190, 198, 202][st] + "px";
+  const acc = $("catAccessory");
+  acc.hidden = !stage.accessory; acc.textContent = stage.accessory;
+  $("scene").classList.toggle("stage-mid", st % 2 === 1);
+  $("streamBtn").hidden = st < 6;
+  $("catchBtn").hidden = st < 1;
+  $("guessBtn").hidden = st < 3;
+  const nowMs = Date.now();
+  for (const [id, key] of [["catchBtn", "catch"], ["guessBtn", "guess"]]) {
+    const remain = G.MINIGAME_COOLDOWN_MS - (nowMs - (s.cooldowns[key] || 0));
+    const btn = $(id);
+    btn.disabled = remain > 0;
+    btn.textContent = (key === "catch" ? "🥫 接罐罐" : "🎲 猜罐罐") + (remain > 0 ? " " + Math.ceil(remain / 60000) + "分" : "");
+  }
+  // 狂熱條
+  const frenzyOn = nowMs < (s.frenzyUntil || 0);
+  $("scene").classList.toggle("frenzy", frenzyOn);
+  $("frenzyFill").style.width = (frenzyOn ? Math.max(0, (s.frenzyUntil - nowMs) / G.FRENZY_MS * 100) : (s.frenzyCount || 0) / G.FRENZY_CLICKS * 100) + "%";
+  $("frenzyLabel").textContent = frenzyOn ? "🔥 狂熱中 ×3！" : "🔥 連點狂熱 " + (s.frenzyCount || 0) + "/" + G.FRENZY_CLICKS;
+  // 需求泡泡
+  G.expireWish(s, nowMs);
+  const wb = $("wishBubble");
+  if (s.wish) {
+    wb.hidden = false;
+    wb.innerHTML = s.wish.icon + " " + s.wish.label + "<small>獎勵 🥫" + G.fmt(s.wish.reward) + "・剩 " + Math.max(0, Math.ceil((s.wish.expiresAt - nowMs) / 1000)) + " 秒</small>";
+  } else wb.hidden = true;
   // scene items
   $("sceneItems").innerHTML = G.FACILITIES.filter(f => (s.facilities[f.id] || 0) > 0).map(f => {
     const [x, y, size] = SCENE_POS[f.id];
@@ -101,7 +125,7 @@ function renderTasks(st) {
     return `<div class="task"><div class="tinfo"><div>${t.label}</div><div class="tprog">${p}/${t.target}・獎勵 🥫${G.fmt(t.reward)} + ❤️20</div></div>
     <button class="claim-btn" data-claim="${t.id}" ${claimed || p < t.target ? "disabled" : ""}>${claimed ? "已領取" : "領取"}</button></div>`;
   }).join("");
-  if (st >= 4) {
+  if (st >= 8) {
     G.refreshCommissions(s);
     html += "<h3 style='margin:10px 0 4px'>💼 秘書委託</h3>" + s.commissions.map((c, i) => {
       const remain = c.startedAt ? Math.max(0, c.mins * 60 - (Date.now() - c.startedAt) / 1000) : null;
@@ -110,17 +134,21 @@ function renderTasks(st) {
         ? `<button class="claim-btn" data-job="${i}" ${remain > 0 ? "disabled" : ""}>${remain > 0 ? "進行中 " + Math.ceil(remain / 60) + " 分" : "完成領獎"}</button>`
         : `<button class="claim-btn" data-startjob="${i}">接案</button>`}</div>`;
     }).join("");
-  } else html += "<p style='color:var(--muted)'>成長到「秘書貓」後解鎖委託任務。</p>";
+  } else html += "<p style='color:var(--muted)'>成長到「秘書助理」後解鎖委託任務。</p>";
   $("tab-tasks").innerHTML = html;
 }
 const COL_IMG = { sleep: 1, teen2: 2, adult2: 3, star2: 4, sec2: 5, tycoon2: 6 };
 function renderCollection() {
-  $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・通關條件：成長到貓咪大亨</p>
+  $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・每項永久產量 +1%（目前 +${s.collection.length}%）・通關：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=4" alt="">` : (got ? c.icon : "❓");
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=5" alt="">` : (got ? c.icon : "❓");
     return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
+}
+function checkWish(action) {
+  const r = G.completeWish(s, action);
+  if (r !== null) { toast("💭 需求完成！獎勵 🥫" + G.fmt(r) + " + ❤️20"); bubble("謝謝你！💖"); }
 }
 function afterChange() {
   const got = G.checkCollection(s);
@@ -129,7 +157,7 @@ function afterChange() {
   if (st > lastStage) {
     lastStage = st;
     const stage = G.STAGES[st];
-    if (st === 5) openModal("🎉 通關啦！", `<p>邱子廷成為<b>貓咪大亨</b>，粉絲見面會大成功！</p><p>從幼貓到大亨，你們一起走過 ${Math.max(1, Math.round((Date.now() - s.createdAt) / 86400000))} 天。之後是自由模式，繼續陪他、收集圖鑑吧。</p><div class="row"><button class="primary" id="mOk">太棒了</button></div>`);
+    if (st === 11) openModal("🎉 通關啦！", `<p>邱子廷成為<b>貓咪大亨</b>，粉絲見面會大成功！</p><p>從幼貓到大亨，你們一起走過 ${Math.max(1, Math.round((Date.now() - s.createdAt) / 86400000))} 天。之後是自由模式，繼續陪他、收集圖鑑吧。</p><div class="row"><button class="primary" id="mOk">太棒了</button></div>`);
     else openModal("🌟 成長啦！", `<p>邱子廷成長為<b>${stage.name}</b>！</p><p>${stage.desc}</p><div class="row"><button class="primary" id="mOk">好耶</button></div>`);
     const ok = $("mOk"); if (ok) ok.addEventListener("click", closeModal);
   }
@@ -138,6 +166,7 @@ function afterChange() {
 // interactions
 $("catBtn").addEventListener("click", e => {
   const v = G.clickValue(s); G.earn(s, v); s.stats.clicks++;
+  if (G.registerClick(s)) { toast("🔥 連點狂熱！10 秒產量與點擊 ×3"); bubble("燃起來了喵！🔥"); }
   const r = $("scene").getBoundingClientRect();
   floatNum("+" + G.fmt(v) + "🥫", e.clientX - r.left - 20, e.clientY - r.top - 10);
   if (Math.random() < 0.25) bubble(MEOWS[Math.floor(Math.random() * MEOWS.length)]);
@@ -148,6 +177,7 @@ function doInteract(kind, msg) {
   const v = G.interact(s, kind);
   if (v === null) { toast("冷卻中，等一下下"); return; }
   bubble(msg); floatNum("+" + G.fmt(v) + "🥫", innerWidth / 2 - 90, 120);
+  checkWish(kind);
   afterChange();
 }
 $("feedBtn").addEventListener("click", () => doInteract("feed", "好吃好吃 🥫"));
@@ -173,7 +203,7 @@ document.addEventListener("click", e => {
     const f = G.FACILITIES.find(x => x.id === buy.dataset.buy);
     const owned = s.facilities[f.id] || 0;
     const plan = bulkPlan(() => G.facilityMaxAffordable(f, owned, s.cans), n => G.facilityBulkCost(f, owned, n));
-    if (plan.afford && G.buyBulk(s, f.id, plan.n)) { toast(f.name + " +" + plan.n + " 級，Lv" + s.facilities[f.id] + "！"); afterChange(); }
+    if (plan.afford && G.buyBulk(s, f.id, plan.n)) { toast(f.name + " +" + plan.n + " 級，Lv" + s.facilities[f.id] + "！"); checkWish("buy:" + f.id); afterChange(); }
     return;
   }
   const claim = e.target.closest("[data-claim]");
@@ -189,25 +219,134 @@ document.addEventListener("click", e => {
     }
   }
 });
-// stream minigame
+// stream minigame：愛心完整漂移 3.5~4.5 秒、20 秒一場
 $("streamBtn").addEventListener("click", () => {
-  openModal("🎥 直播中！點飄過的愛心", `<p>15 秒內點越多愛心，粉絲打賞越多！已點 <b id="streamCount">0</b> 顆</p><div class="stream-area" id="streamArea"></div>`);
-  let count = 0; const area = $("streamArea");
+  openModal("🎥 直播中！點飄過的愛心", `<p>20 秒內點越多愛心，粉絲打賞越多！已點 <b id="streamCount">0</b> 顆・剩 <b id="streamTime">20</b> 秒</p><div class="stream-area" id="streamArea"></div>`);
+  let count = 0, remain = 20; const area = $("streamArea");
   const spawn = setInterval(() => {
     if (!document.body.contains(area)) { clearInterval(spawn); return; }
-    const h = document.createElement("button"); h.className = "stream-heart"; h.textContent = ["❤️", "💖", "⭐", "🥫"][Math.floor(Math.random() * 4)];
-    h.style.left = Math.random() * 82 + "%"; h.style.bottom = "-50px";
-    h.addEventListener("click", () => { count++; $("streamCount").textContent = count; h.remove(); });
-    area.appendChild(h); setTimeout(() => h.remove(), 2600);
-  }, 420);
+    const h = document.createElement("button"); h.className = "stream-heart";
+    h.textContent = ["❤️", "💖", "⭐", "🥫"][Math.floor(Math.random() * 4)];
+    h.style.left = (2 + Math.random() * 84) + "%";
+    h.style.fontSize = (42 + Math.random() * 16) + "px";
+    const dur = 3500 + Math.random() * 1000; // 3.5~4.5 秒完整漂到底到頂
+    h.style.animationDuration = dur + "ms";
+    h.addEventListener("click", () => {
+      if (h.classList.contains("popped")) return;
+      count++; const c = $("streamCount"); if (c) c.textContent = count;
+      h.classList.add("popped"); setTimeout(() => h.remove(), 200);
+    });
+    area.appendChild(h); setTimeout(() => h.remove(), dur + 100);
+  }, 380);
+  const timer = setInterval(() => { remain--; const t = $("streamTime"); if (t) t.textContent = Math.max(0, remain); if (remain <= 0) clearInterval(timer); }, 1000);
   setTimeout(() => {
-    clearInterval(spawn);
-    const reward = Math.max(1000, G.ratePerSec(s) * 60) * (1 + count * 0.15);
-    G.earn(s, reward); s.fans += 50 + count * 10; s.stats.streams++;
+    clearInterval(spawn); clearInterval(timer);
+    const reward = G.streamReward(s, count);
+    G.earn(s, reward); s.fans += 50 + count * 10; s.stats.streams++; s.stats.minigames = (s.stats.minigames || 0) + 1;
     openModal("🎥 直播結束", `<p>點到 ${count} 顆愛心，粉絲打賞 🥫${G.fmt(reward)}，新增粉絲 ${50 + count * 10}！</p><div class="row"><button class="primary" id="mOk">收下</button></div>`);
     $("mOk").addEventListener("click", closeModal);
     afterChange();
-  }, 15000);
+  }, 20000);
+});
+// 接罐罐：罐罐從天上掉，點接住；小心炸彈扣分
+$("catchBtn").addEventListener("click", () => {
+  if (Date.now() - (s.cooldowns.catch || 0) < G.MINIGAME_COOLDOWN_MS) { toast("接罐罐冷卻中"); return; }
+  s.cooldowns.catch = Date.now(); save();
+  openModal("🥫 接罐罐", `<p>20 秒內點掉下來的罐罐接住它！💣 炸彈不要點（扣 2 分）。得分 <b id="catchScore">0</b>・剩 <b id="catchTime">20</b> 秒</p><div class="stream-area catch-area" id="catchArea"></div>`);
+  let score = 0, remain = 20; const area = $("catchArea");
+  const spawn = setInterval(() => {
+    if (!document.body.contains(area)) { clearInterval(spawn); return; }
+    const bomb = Math.random() < 0.2;
+    const el = document.createElement("button");
+    el.className = "catch-item" + (bomb ? " bomb" : "");
+    el.textContent = bomb ? "💣" : "🥫";
+    el.style.left = (2 + Math.random() * 84) + "%";
+    const dur = 1900 + Math.random() * 900;
+    el.style.animationDuration = dur + "ms";
+    el.addEventListener("click", () => {
+      if (el.classList.contains("popped")) return;
+      score = Math.max(0, score + (bomb ? -2 : 1));
+      const c = $("catchScore"); if (c) c.textContent = score;
+      el.classList.add("popped"); el.textContent = bomb ? "💥" : "✨";
+      setTimeout(() => el.remove(), 200);
+    });
+    area.appendChild(el); setTimeout(() => el.remove(), dur + 100);
+  }, 480);
+  const timer = setInterval(() => { remain--; const t = $("catchTime"); if (t) t.textContent = Math.max(0, remain); if (remain <= 0) clearInterval(timer); }, 1000);
+  setTimeout(() => {
+    clearInterval(spawn); clearInterval(timer);
+    const reward = G.catchReward(s, score);
+    G.earn(s, reward); s.stats.minigames = (s.stats.minigames || 0) + 1;
+    openModal("🥫 接罐罐結束", `<p>接到 ${score} 分，獎勵 🥫${G.fmt(reward)}！</p><div class="row"><button class="primary" id="mOk">收下</button></div>`);
+    $("mOk").addEventListener("click", closeModal);
+    afterChange();
+  }, 20000);
+});
+// 猜罐罐：三選一找黃金罐罐，5 回合
+$("guessBtn").addEventListener("click", () => {
+  if (Date.now() - (s.cooldowns.guess || 0) < G.MINIGAME_COOLDOWN_MS) { toast("猜罐罐冷卻中"); return; }
+  s.cooldowns.guess = Date.now(); save();
+  let round = 0, correct = 0;
+  const playRound = () => {
+    if (round >= 5) {
+      const reward = G.guessReward(s, correct);
+      G.earn(s, reward); s.stats.minigames = (s.stats.minigames || 0) + 1;
+      openModal("🎲 猜罐罐結束", `<p>5 回合猜中 ${correct} 次，獎勵 🥫${G.fmt(reward)}！</p><div class="row"><button class="primary" id="mOk">收下</button></div>`);
+      $("mOk").addEventListener("click", closeModal);
+      afterChange();
+      return;
+    }
+    const answer = Math.floor(Math.random() * 3);
+    openModal("🎲 猜罐罐（第 " + (round + 1) + "/5 回合）", `<p>黃金罐罐藏在哪一個下面？已猜中 ${correct} 次</p>
+      <div class="guess-row">${[0, 1, 2].map(i => `<button class="guess-cup" data-guess="${i}">🥫</button>`).join("")}</div>
+      <p id="guessMsg"></p>`);
+    document.querySelectorAll("[data-guess]").forEach(b => b.addEventListener("click", () => {
+      const pick = +b.dataset.guess;
+      document.querySelectorAll("[data-guess]").forEach((x, i) => {
+        x.disabled = true;
+        x.textContent = i === answer ? "✨🥫✨" : "🥫";
+        if (i === answer) x.classList.add("guess-win");
+      });
+      if (pick === answer) { correct++; $("guessMsg").textContent = "猜中了！🎉"; }
+      else $("guessMsg").textContent = "沒猜中，黃金罐罐在那邊～";
+      round++;
+      setTimeout(playRound, 1100);
+    }));
+  };
+  playRound();
+});
+// 需求泡泡生成：每 20 秒檢查，沒需求時隨機出現
+setInterval(() => {
+  if (document.hidden || s.wish) return;
+  if (Math.random() < 0.5) { G.createWish(s); render(); }
+}, 20000);
+// 黃金罐罐：隨機出現在場景，12 秒內點中領大獎
+let goldenTimer = null;
+function scheduleGolden() {
+  clearTimeout(goldenTimer);
+  const wait = s.nextGoldenAt && s.nextGoldenAt > Date.now()
+    ? s.nextGoldenAt - Date.now()
+    : G.goldenIntervalMs(s);
+  s.nextGoldenAt = Date.now() + wait;
+  goldenTimer = setTimeout(() => {
+    if (document.hidden || !$("modal").hidden) { scheduleGolden(); return; }
+    const btn = $("goldenBtn");
+    btn.style.left = (8 + Math.random() * 72) + "%";
+    btn.style.bottom = (18 + Math.random() * 45) + "%";
+    btn.hidden = false;
+    toast("✨ 黃金罐罐出現了！快點它");
+    setTimeout(() => { if (!btn.hidden) { btn.hidden = true; scheduleGolden(); } }, 12000);
+  }, wait);
+}
+$("goldenBtn").addEventListener("click", () => {
+  $("goldenBtn").hidden = true;
+  const g = G.claimGolden(s);
+  const label = g.kind === "cans" ? "🥫" + G.fmt(g.amount) + " 罐罐" : g.kind === "hearts" ? "❤️" + g.amount + " 愛心" : "⭐" + G.fmt(g.amount) + " 粉絲";
+  toast("✨ 黃金罐罐大獎：" + label + "！");
+  bubble("黃金罐罐！✨");
+  s.nextGoldenAt = 0;
+  scheduleGolden();
+  afterChange();
 });
 // random events
 function scheduleEvent() {
@@ -252,7 +391,7 @@ $("settingsBtn").addEventListener("click", () => {
   $("impBtn").addEventListener("click", () => {
     try {
       const data = JSON.parse(decodeURIComponent(escape(atob($("saveBox").value.trim()))));
-      s = Object.assign(G.newState(), data); lastStage = G.stageOf(s);
+      s = Object.assign(G.newState(), data); s.stats = Object.assign(G.newState().stats, s.stats); lastStage = G.stageOf(s);
       closeModal(); toast("匯入成功"); afterChange();
     } catch { toast("存檔格式不正確"); }
   });
@@ -268,7 +407,7 @@ setInterval(() => { G.tick(s, 1); render(); }, 1000);
 setInterval(save, 10000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 addEventListener("beforeunload", save);
-render(); scheduleEvent();
+render(); scheduleEvent(); scheduleGolden();
 if (offline > 0) {
   openModal("🌙 歡迎回來", `<p>你不在的時候，邱子廷自己賺了 🥫<b>${G.fmt(offline)}</b> 罐罐！</p><div class="row"><button class="primary" id="mOk">好乖</button></div>`);
   $("mOk").addEventListener("click", closeModal);

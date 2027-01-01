@@ -115,9 +115,10 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:v
 @keyframes splashUp{0%{opacity:0;transform:translateY(14px)}60%{opacity:1;transform:none}}
 @keyframes splashRing{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.5);opacity:0}}
 @media (prefers-reduced-motion:reduce){#splash{display:none}.cat{animation:none}}
-.stream-area{position:relative;height:300px;background:linear-gradient(180deg,#2b1b3d,#4a235a);border-radius:var(--radius-card);overflow:hidden}
-.stream-heart{position:absolute;font-size:38px;background:none;border:0;min-height:0;padding:4px;animation:heartFloat 2.6s linear forwards}
-@keyframes heartFloat{from{transform:translateY(320px)}to{transform:translateY(-60px)}}
+.stream-area{position:relative;height:340px;background:linear-gradient(180deg,#2b1b3d,#4a235a);border-radius:var(--radius-card);overflow:hidden}
+.stream-heart{position:absolute;bottom:-60px;font-size:48px;background:none;border:0;min-height:0;padding:6px;line-height:1;animation:heartFloat 4s linear forwards;touch-action:manipulation}
+@keyframes heartFloat{from{transform:translateY(0)}to{transform:translateY(-470px)}}
+.stream-heart.popped{animation:none;transform:scale(1.6);opacity:0;transition:all .2s ease-out}
 @media(min-width:700px){.modal-panel{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(520px,92vw);border-radius:24px;max-height:88dvh}.scene{height:340px}}
 html,body{touch-action:manipulation}
 
@@ -128,3 +129,26 @@ html,body{touch-action:manipulation}
 .buy-mode span{font-weight:700;font-size:14px;margin-right:auto}
 .buy-mode button{min-height:38px;min-width:52px;padding:6px 10px;font-weight:800}
 .buy-mode button.active{background:var(--accent);color:#fff;border-color:transparent}
+
+/* v5: 配件徽章/中間階段邊框/需求泡泡/狂熱/黃金罐罐/小遊戲 */
+.cat-accessory{position:absolute;top:4px;right:20%;font-size:36px;z-index:6;filter:drop-shadow(0 3px 3px rgba(0,0,0,.25));animation:bob 2.4s ease-in-out infinite;pointer-events:none}
+.scene.stage-mid{box-shadow:inset 0 0 0 3px var(--accent2)}
+.wish-bubble{position:absolute;left:12px;top:12px;z-index:8;background:var(--panel);border:2px solid var(--accent);border-radius:16px;padding:8px 12px;font-weight:800;font-size:15px;box-shadow:0 8px 20px rgba(0,0,0,.16);animation:wishPulse 1.2s ease-in-out infinite;max-width:72%}
+.wish-bubble small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+@keyframes wishPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.golden-can{position:absolute;z-index:9;width:64px;height:64px;font-size:34px;background:radial-gradient(circle,#fff3b0,#ffd43b);border:2px solid #f59f00;border-radius:50%;min-height:0;padding:0;display:grid;place-items:center;box-shadow:0 0 24px rgba(255,212,59,.95);animation:goldenBounce .7s ease-in-out infinite}
+@keyframes goldenBounce{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-10px) rotate(4deg)}}
+.frenzy-wrap{position:absolute;left:12px;right:12px;bottom:8px;z-index:8;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--text);background:color-mix(in srgb,var(--panel) 82%,transparent);border-radius:999px;padding:4px 10px}
+.frenzy-bar{flex:1;height:10px;background:var(--line);border-radius:999px;overflow:hidden}
+.frenzy-bar>div{height:100%;width:0;background:linear-gradient(90deg,#ffa94d,#ff6b35,#e03131);border-radius:999px;transition:width .15s}
+.scene.frenzy{box-shadow:inset 0 0 0 4px #ff6b35,0 0 28px rgba(255,107,53,.75)}
+.scene.frenzy .cat{animation-duration:.7s}
+.minigames .game-btn{background:var(--panel);color:var(--text);border:2px dashed var(--accent)}
+.minigames .game-btn:disabled{border-style:solid}
+.catch-area{background:linear-gradient(180deg,#ffeef4,#fff3d6)}
+.catch-item{position:absolute;top:-56px;font-size:44px;background:none;border:0;min-height:0;padding:6px;line-height:1;animation:catchFall 2.3s linear forwards;touch-action:manipulation}
+@keyframes catchFall{from{transform:translateY(0)}to{transform:translateY(460px)}}
+.catch-item.popped{animation:none;transform:scale(1.5);opacity:0;transition:all .2s ease-out}
+.guess-row{display:flex;gap:12px;justify-content:center;padding:12px 0}
+.guess-cup{font-size:56px;min-height:96px;flex:1;border-radius:var(--radius-card)}
+.guess-cup.guess-win{background:#fff3b0;border-color:#f59f00;box-shadow:0 0 20px rgba(255,212,59,.9)}

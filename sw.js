@@ -1,9 +1,9 @@
 /* 邱子廷養成記 SW：cache-first shell，完全離線 */
-var VERSION = "cat-v4";
+var VERSION = "cat-v5";
 var SHELL = [
-  "./", "./index.html", "./style.css?v=4", "./boot.js?v=4", "./app.js?v=4", "./game-core.js?v=4",
+  "./", "./index.html", "./style.css?v=5", "./boot.js?v=5", "./app.js?v=5", "./game-core.js?v=5",
   "./icon.svg", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png",
-  "./stage-1.png?v=4", "./stage-2.png?v=4", "./stage-3.png?v=4", "./stage-4.png?v=4", "./stage-5.png?v=4", "./stage-6.png?v=4"
+  "./stage-1.png?v=5", "./stage-2.png?v=5", "./stage-3.png?v=5", "./stage-4.png?v=5", "./stage-5.png?v=5", "./stage-6.png?v=5"
 ];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {

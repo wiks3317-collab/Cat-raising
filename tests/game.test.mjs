@@ -2,14 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert";
 import * as G from "../game-core.js";
 
-test("階段解鎖依累計罐罐", () => {
+test("12階段解鎖依累計罐罐（舊存檔重算相容）", () => {
   const s = G.newState(0);
-  assert.equal(G.stageOf(s), 0);
-  s.totalEarned = 2000; assert.equal(G.stageOf(s), 1);
-  s.totalEarned = 50000; assert.equal(G.stageOf(s), 2);
-  s.totalEarned = 1500000; assert.equal(G.stageOf(s), 3);
-  s.totalEarned = 20000000; assert.equal(G.stageOf(s), 4);
-  s.totalEarned = 5000000000; assert.equal(G.stageOf(s), 5);
+  assert.equal(G.STAGES.length, 12);
+  const cases = [[0,0],[500,1],[2000,2],[10000,3],[50000,4],[250000,5],[1500000,6],[6000000,7],[20000000,8],[120000000,9],[800000000,10],[5000000000,11]];
+  for (const [need, idx] of cases) { s.totalEarned = need; assert.equal(G.stageOf(s), idx, "need=" + need); }
+  // 每兩階段共用一張圖、中間階段有配件區分
+  for (let i = 0; i < 12; i++) assert.equal(G.STAGES[i].img, Math.floor(i / 2) + 1);
+  assert.ok(G.STAGES.filter(st => st.accessory).length >= 5);
+  assert.ok(!G.STAGES.some(st => st.accessory.includes("\u{1F431}")));
 });
 test("設施成本成長約1.32倍、里程碑翻倍", () => {
   const f = G.FACILITIES[0];
@@ -57,7 +58,7 @@ test("每日任務領取", () => {
   assert.ok(s.cans > 0);
 });
 test("委託生成與圖鑑", () => {
-  const s = G.newState(0); s.totalEarned = 20000000; s.stats.clicks = 10;
+  const s = G.newState(0); s.totalEarned = 20000000; s.stats.clicks = 10; assert.equal(G.stageOf(s), 8);
   G.refreshCommissions(s);
   assert.equal(s.commissions.length, 3);
   const got = G.checkCollection(s);
@@ -70,10 +71,10 @@ test("存檔序列化往返", () => {
   assert.equal(back.cans, 123); assert.equal(back.facilities.box, 3);
 });
 test("數值平衡：每天玩5分鐘約14-21天通關", () => {
-  const s = G.newState(0); let clearDay = null; const stageDay = {};
+  const s = G.newState(0); let clearDay = null; const stageDay = {}; let clickEarned = 0;
   for (let d = 1; d <= 30 && !clearDay; d++) {
     for (let sec = 0; sec < 300; sec += 10) {
-      for (let i = 0; i < 20; i++) { G.earn(s, G.clickValue(s)); s.stats.clicks++; }
+      for (let i = 0; i < 20; i++) { const v = G.clickValue(s, s.clickLevel, 0); clickEarned += v; G.earn(s, v); s.stats.clicks++; }
       G.tick(s, 10);
       if (sec % 60 === 0) { const t = d * 86400000 + sec * 1000; G.interact(s, "feed", t); G.interact(s, "pet", t); G.interact(s, "play", t); }
       let bought = true;
@@ -91,14 +92,20 @@ test("數值平衡：每天玩5分鐘約14-21天通關", () => {
     G.dailyTasks(s, "d" + d); s.stats.feeds += 3; s.stats.pets += 5; s.stats.clicks += 30;
     for (const t of s.daily.tasks) G.claimDaily(s, t.id);
     G.applyEvent(s, G.EVENTS[d % G.EVENTS.length], "a");
-    if (G.stageOf(s) >= 3) { s.stats.streams++; G.earn(s, Math.max(1000, G.ratePerSec(s) * 120)); }
-    if (G.stageOf(s) >= 4) { G.refreshCommissions(s); for (const c of s.commissions) { G.earn(s, c.reward); s.stats.jobs++; } s.commissions = []; }
-    G.tick(s, 86400 - 300); s.full = s.mood = s.energy = 90;
+    // 新遊戲性收入估計：需求泡泡1次、黃金罐罐1次、小遊戲2次、直播1次
+    G.createWish(s, d * 86400000, () => 0); G.completeWish(s, "feed", d * 86400000);
+    G.claimGolden(s, () => 0.1);
+    G.earn(s, G.catchReward(s, 15)); G.earn(s, G.guessReward(s, 3)); s.stats.minigames += 2;
+    if (G.stageOf(s) >= 6) { s.stats.streams++; G.earn(s, G.streamReward(s, 25)); }
+    if (G.stageOf(s) >= 8) { G.refreshCommissions(s); for (const c of s.commissions) { G.earn(s, c.reward); s.stats.jobs++; } s.commissions = []; }
+    G.checkCollection(s);
+    G.tick(s, 86400 - 300, 0); s.full = s.mood = s.energy = 90;
     const st = G.stageOf(s);
     if (!(st in stageDay)) stageDay[st] = d;
-    if (s.totalEarned >= G.STAGES[5].need) clearDay = d;
+    if (s.totalEarned >= G.STAGES[11].need) clearDay = d;
   }
-  console.log("通關天數", clearDay, "階段達成日", stageDay, "設施", s.facilities);
+  console.log("通關天數", clearDay, "階段達成日", stageDay, "設施", s.facilities, "點擊收入佔比", (clickEarned / s.totalEarned).toFixed(3));
+  assert.ok(clickEarned / s.totalEarned < 0.35, "點擊佔比過高 " + (clickEarned / s.totalEarned));
   assert.ok(clearDay >= 14 && clearDay <= 21, "clearDay=" + clearDay);
   assert.ok((s.facilities.desk || 0) >= 1, "通關前買得到辦公桌");
 });
@@ -166,4 +173,65 @@ test("成本溢位保護", () => {
   assert.equal(G.clickBulkCost(s, 100), Infinity);
   assert.equal(G.buyClickBulk(s, 100), false);
   assert.ok(G.facilityMaxAffordable(f, 0, 1e300) <= G.BULK_MAX);
+});
+
+test("點擊倍率下修：每級x1.5、產量連動1+0.3秒", () => {
+  const s = G.newState(0); s.full = s.mood = s.energy = 100; // moodFactor=1.3
+  const v0 = G.clickValue(s, 0, 0), v1 = G.clickValue(s, 1, 0);
+  assert.ok(Math.abs(v1 / v0 - 1.5) < 0.01, `ratio=${v1 / v0}`);
+  const s2 = G.newState(0); s2.facilities = { desk: 10 }; s2.totalEarned = 20000000;
+  s2.full = s2.mood = s2.energy = 100;
+  const prod = G.productionRate(s2);
+  const expect = (120 + prod * 1) * 1.3;
+  assert.ok(Math.abs(G.clickValue(s2, 0, 0) - expect) / expect < 0.001);
+  const expect10 = (120 * Math.pow(1.5, 10) + prod * 4) * 1.3;
+  assert.ok(Math.abs(G.clickValue(s2, 10, 0) - expect10) / expect10 < 0.001);
+});
+test("需求泡泡：限時完成大獎勵、錯過無懲罰", () => {
+  const s = G.newState(0); s.facilities = { box: 10 };
+  const w = G.createWish(s, 1000, () => 0); // feed
+  assert.equal(w.type, "feed");
+  assert.equal(G.completeWish(s, "pet", 2000), null);
+  const before = s.cans;
+  const r = G.completeWish(s, "feed", 3000);
+  assert.ok(r > 0 && s.cans > before && s.stats.wishes === 1 && s.wish === null);
+  const w2 = G.createWish(s, 10000, () => 0.99); // facility
+  assert.equal(w2.type, "facility"); assert.equal(w2.facilityId, "box");
+  assert.equal(G.completeWish(s, "buy:box", 10000 + G.WISH_MS + 1), null); // 過期
+  assert.equal(s.wish, null);
+});
+test("連點狂熱：30連點觸發10秒x3", () => {
+  const s = G.newState(0); s.facilities = { box: 10 };
+  let fired = false;
+  for (let i = 0; i < 30; i++) fired = G.registerClick(s, 1000 + i * 100) || fired;
+  assert.equal(fired, true);
+  assert.equal(G.frenzyFactor(s, 5000), 3);
+  assert.equal(G.frenzyFactor(s, 1000 + 29 * 100 + 10001), 1);
+  assert.equal(s.stats.frenzies, 1);
+  const base = G.productionRate(s);
+  assert.ok(Math.abs(G.ratePerSec(s, 5000) - base * 3) < 1e-9);
+  // 間隔太久不累積
+  const s2 = G.newState(0);
+  for (let i = 0; i < 29; i++) G.registerClick(s2, i * 100);
+  assert.equal(G.registerClick(s2, 29 * 100 + 5000), false);
+  assert.equal(s2.frenzyCount, 1);
+});
+test("黃金罐罐與小遊戲獎勵", () => {
+  const s = G.newState(0); s.facilities = { box: 20 };
+  const g = G.claimGolden(s, () => 0.1);
+  assert.equal(g.kind, "cans"); assert.ok(s.cans > 0 && s.stats.golden === 1);
+  assert.ok(G.catchReward(s, 20) > G.catchReward(s, 5));
+  assert.ok(G.guessReward(s, 5) > G.guessReward(s, 0));
+  assert.ok(G.streamReward(s, 30) > G.streamReward(s, 0));
+  const s2 = G.newState(0); s2.totalEarned = 6000000; s2.facilities = { stream: 5 };
+  const s3 = G.newState(0); s3.totalEarned = 1500000; s3.facilities = { stream: 5 };
+  assert.ok(G.streamReward(s2, 10) > G.streamReward(s3, 10)); // 人氣網紅打賞加成
+});
+test("圖鑑與階段永久加成", () => {
+  const s = G.newState(0); s.facilities = { box: 10 };
+  const r0 = G.productionRate(s);
+  s.collection = ["a", "b", "c", "d", "e"];
+  assert.ok(Math.abs(G.productionRate(s) / r0 - 1.05) < 0.001);
+  const s2 = G.newState(0); s2.facilities = { box: 10 }; s2.totalEarned = 800000000;
+  assert.ok(G.productionRate(s2) > r0 * 1.14);
 });
