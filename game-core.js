@@ -51,7 +51,7 @@ export const COLLECTION = [
 export function newState(now = Date.now()) {
   return {
     cans: 0, hearts: 0, fans: 0, totalEarned: 0,
-    facilities: {}, full: 80, mood: 80, energy: 80,
+    facilities: {}, clickLevel: 0, full: 80, mood: 80, energy: 80,
     stats: { clicks: 0, feeds: 0, pets: 0, plays: 0, streams: 0, jobs: 0, events: 0, buys: 0 },
     collection: [], daily: null, commissions: [], cleared: false,
     lastSeen: now, createdAt: now, cooldowns: {},
@@ -77,7 +77,19 @@ export function ratePerSec(s) {
   for (const f of FACILITIES) r += facilityRate(f, s.facilities[f.id] || 0);
   return r * moodFactor(s);
 }
-export function clickValue(s) { return (STAGES[stageOf(s)].click + ratePerSec(s) * 20) * moodFactor(s); }
+export const CLICK_BASE_COST = 50, CLICK_COST_GROWTH = 1.75;
+export function clickCost(s) { const lv = s.clickLevel || 0; return Math.ceil(CLICK_BASE_COST * Math.pow(CLICK_COST_GROWTH, lv) + ratePerSec(s) * 30 * Math.pow(1.3, lv)); }
+// 點擊收益 = (階段基礎 × 2^點擊等級 + 每秒產量 × (2 + 等級) 秒) × 心情係數
+// 前期靠基礎翻倍，後期自動跟隨產量（至少約2秒產量），升級每級多約1秒產量，不會變無用。
+export function clickValue(s, level = s.clickLevel || 0) {
+  return (STAGES[stageOf(s)].click * Math.pow(2, level) + ratePerSec(s) * (2 + level)) * moodFactor(s);
+}
+export function buyClick(s) {
+  const cost = clickCost(s);
+  if (s.cans < cost) return false;
+  s.cans -= cost; s.clickLevel = (s.clickLevel || 0) + 1; s.stats.buys++;
+  return true;
+}
 export function earn(s, amount) { s.cans += amount; s.totalEarned += amount; }
 export function tick(s, seconds) {
   const gain = ratePerSec(s) * seconds;

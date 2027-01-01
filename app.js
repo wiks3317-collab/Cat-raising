@@ -1,4 +1,4 @@
-import * as G from "./game-core.js?v=2";
+import * as G from "./game-core.js?v=3";
 const $ = id => document.getElementById(id);
 const KEY = "cat-raising-save-v1";
 let s;
@@ -39,7 +39,7 @@ function render() {
     $("stageNext").textContent = "距" + next.name + "還差 " + G.fmt(next.need - s.totalEarned) + " 罐罐";
   } else { $("stageProgress").style.width = "100%"; $("stageNext").textContent = "已通關，自由模式"; }
   $("needFull").style.width = s.full + "%"; $("needMood").style.width = s.mood + "%"; $("needEnergy").style.width = s.energy + "%";
-  const catImg = $("catImg"), src = "stage-" + (st + 1) + ".png?v=2";
+  const catImg = $("catImg"), src = "stage-" + (st + 1) + ".png?v=3";
   if (!catImg.src.endsWith(src)) catImg.src = src;
   catImg.style.height = [148, 178, 196, 192, 186, 202][st] + "px";
   $("streamBtn").hidden = st < 3;
@@ -55,7 +55,16 @@ function render() {
   $("playBtn").disabled = now - (s.cooldowns.play || 0) < 30000;
 }
 function renderFacilities(st) {
-  $("tab-facilities").innerHTML = G.FACILITIES.map(f => {
+  const cl = s.clickLevel || 0, ccost = G.clickCost(s);
+  const clickCard = `<div class="fac click-upgrade">
+      <div class="fic">👆</div>
+      <div class="finfo"><div class="fname">點擊力量 ${cl ? "Lv" + cl : ""}</div>
+      <div class="fdesc">點邱子廷的收益升級，後期自動跟隨總產量加成</div>
+      <div class="frate">每點 🥫 ${G.fmt(G.clickValue(s))} → ${G.fmt(G.clickValue(s, cl + 1))}</div>
+      </div>
+      <button class="buy-btn" data-buyclick="1" ${s.cans < ccost ? "disabled" : ""}>升級<small>🥫 ${G.fmt(ccost)}</small></button>
+    </div>`;
+  $("tab-facilities").innerHTML = clickCard + G.FACILITIES.map(f => {
     const owned = s.facilities[f.id] || 0, locked = st < f.stage;
     const cost = G.facilityCost(f, owned);
     const rate = G.facilityRate(f, owned), nextRate = G.facilityRate(f, owned + 1);
@@ -94,7 +103,7 @@ function renderCollection() {
   $("tab-collection").innerHTML = `<p style="margin:4px 0;color:var(--muted)">已收集 ${s.collection.length}/${G.COLLECTION.length}・通關條件：成長到貓咪大亨</p>
   <div class="col-grid">` + G.COLLECTION.map(c => {
     const got = s.collection.includes(c.id);
-    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=2" alt="">` : (got ? c.icon : "❓");
+    const cic = got && COL_IMG[c.id] ? `<img src="stage-${COL_IMG[c.id]}.png?v=3" alt="">` : (got ? c.icon : "❓");
     return `<div class="col-item ${got ? "" : "locked"}"><div class="cic">${cic}</div><div class="cname">${got ? c.name : "？？？"}</div><div class="chint">${c.hint}</div></div>`;
   }).join("") + "</div>";
 }
@@ -136,6 +145,8 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
 }));
 // delegated buttons
 document.addEventListener("click", e => {
+  const buyClick = e.target.closest("[data-buyclick]");
+  if (buyClick && G.buyClick(s)) { toast("點擊力量升級！每點 🥫" + G.fmt(G.clickValue(s))); afterChange(); return; }
   const buy = e.target.closest("[data-buy]");
   if (buy && G.buy(s, buy.dataset.buy)) { toast("升級成功！"); afterChange(); return; }
   const claim = e.target.closest("[data-claim]");
